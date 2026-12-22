@@ -1,3 +1,5 @@
+using Infrastructure;
+using WebApi.Extensions;
 using WebApi.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,19 +7,35 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-builder.Services.AddControllers();
+
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddFrontendCors(builder.Configuration);
+builder.Services.AddSwaggerWithJwt();
+builder.Services.AddApiControllers();
 
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseApiStatusCodes();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
+    // Locally React calls the API over http, and a redirect would break CORS.
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseCors(CorsExtensions.FrontendPolicy);
+app.UseAuthentication();
+app.UseAuthorization();
 
 var summaries = new[]
 {
