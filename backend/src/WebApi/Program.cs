@@ -1,4 +1,5 @@
 using Infrastructure;
+using Infrastructure.Data;
 using WebApi.Extensions;
 using WebApi.Middleware;
 
@@ -15,6 +16,8 @@ builder.Services.AddSwaggerWithJwt();
 builder.Services.AddApiControllers();
 
 var app = builder.Build();
+
+await app.Services.InitializeDatabaseAsync();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseApiStatusCodes();
