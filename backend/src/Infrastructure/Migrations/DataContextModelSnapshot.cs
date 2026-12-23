@@ -16,7 +16,7 @@ partial class DataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222173320_AddUsers";
+    public override string LastMigrationId => "20261223115335_AddMovies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,117 @@ partial class DataContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Domain.Entities.Genre", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Genres");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Movie", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("BackdropUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int?>("DurationMinutes")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("ExternalId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("OriginalTitle")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("PosterUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<DateOnly?>("PremiereDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("Rating")
+                    .HasColumnType("numeric");
+
+                b.Property<int?>("ReleaseYear")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("TrailerUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("VideoUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExternalId")
+                    .IsUnique();
+
+                b.HasIndex("Title");
+
+                b.ToTable("Movies");
+            });
+
+        modelBuilder.Entity("Domain.Entities.MovieGenre", b =>
+            {
+                b.Property<int>("MovieId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("GenreId")
+                    .HasColumnType("integer");
+
+                b.HasKey("MovieId", "GenreId");
+
+                b.HasIndex("GenreId");
+
+                b.ToTable("MovieGenres");
+            });
 
         modelBuilder.Entity("Domain.Entities.User", b =>
             {
@@ -67,6 +178,31 @@ partial class DataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Domain.Entities.MovieGenre", b =>
+            {
+                b.HasOne("Domain.Entities.Genre", null)
+                    .WithMany("MovieGenres")
+                    .HasForeignKey("GenreId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Domain.Entities.Movie", null)
+                    .WithMany("MovieGenres")
+                    .HasForeignKey("MovieId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Domain.Entities.Genre", b =>
+            {
+                b.Navigation("MovieGenres");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Movie", b =>
+            {
+                b.Navigation("MovieGenres");
             });
 #pragma warning restore 612, 618
     }
