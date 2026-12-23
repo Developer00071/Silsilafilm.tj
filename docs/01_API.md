@@ -52,7 +52,7 @@
 | GET | `/api/movies/{id}` | 🌐 | `MovieDetails` |
 | GET | `/api/movies/{id}/download` | 🌐 | файл MP4 (не JSON). Нет видео - 404 |
 | GET | `/api/genres` | 🌐 | `[{ id, name }]` |
-| POST | `/api/movies/import` | 👑 | загрузить фильмы из TMDB |
+| POST | `/api/movies/import` | 👑 | загрузить фильмы из Кинопоиска |
 | PUT | `/api/movies/{id}/video` | 👑 | `{ videoUrl }` |
 
 `MovieCard`:

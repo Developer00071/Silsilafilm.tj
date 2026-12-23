@@ -55,13 +55,13 @@ frontend/src/
 - Даты приходят в UTC. `new Date(startsAt).toLocaleString('ru-RU')` покажет местное время.
 - Видео лежит на сервере API, поэтому адрес: `VITE_API_URL + videoUrl`.
 - Прогресс просмотра отправляй раз в 10 секунд и при паузе, не каждую секунду.
-- Ключей TMDB и Gemini во фронтенде быть не должно: их увидит любой в браузере.
+- Ключей Kinopoisk API и Gemini во фронтенде быть не должно: их увидит любой в браузере.
 
 ## Обязательно в подвале сайта
 
-Логотип TMDB и текст, это условие бесплатного API:
+Источник данных о фильмах:
 
-> This product uses the TMDB API but is not endorsed or certified by TMDB.
+> Данные о фильмах: Kinopoisk API Unofficial
 
 ## Готово, когда
 

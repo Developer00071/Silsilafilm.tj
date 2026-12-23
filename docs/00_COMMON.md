@@ -11,7 +11,7 @@
 | Кто | Модуль | Ветка |
 |---|---|---|
 | Абдулло | Каркас, база, вход (JWT), избранное, прогресс просмотра, PR, деплой | `feature/auth` |
-| Ибрагим | Каталог фильмов, жанры, импорт из TMDB, скачивание | `feature/catalog` |
+| Ибрагим | Каталог фильмов, жанры, импорт из Кинопоиска, скачивание | `feature/catalog` |
 | Мусо | Билеты: залы, сеансы, места, бронь | `feature/tickets` |
 | Холов | ИИ: подбор по описанию, поиск по фото и видео | `feature/ai` |
 | Зарина | Весь фронтенд на React | `feature/frontend` |
@@ -80,7 +80,7 @@ public abstract class BaseEntity
 3. PR только в `dev`, проверяет Абдулло. В `main` и `dev` напрямую не пушим.
 4. Перед PR `dotnet build` проходит без ошибок, эндпоинты проверены в Swagger.
 5. **Ключи и пароли не попадают в GitHub.** Только User Secrets:
-   `dotnet user-secrets set "Tmdb:Token" "..." --project backend/src/WebApi`
+   `dotnet user-secrets set "Kinopoisk:ApiKey" "..." --project backend/src/WebApi`
 
 ## График
 

@@ -14,7 +14,7 @@
 - [ ] Пустые `AddCatalogModule()`, `AddTicketsModule()`, `AddAiModule()`, вызваны в `AddInfrastructure()`
 - [ ] Глобальный middleware ошибок: в лог полный текст, клиенту только «Внутренняя ошибка»
 - [ ] Swagger с кнопкой Authorize, CORS для `http://localhost:5173`
-- [ ] Ключи TMDB и Gemini получены и **отвечают из вашей сети**. Передать лично, не через GitHub
+- [ ] Ключи Kinopoisk API и Gemini получены и **отвечают из вашей сети**. Передать лично, не через GitHub
 
 ## Шаг 2. База (среда, 10:00-11:00)
 
