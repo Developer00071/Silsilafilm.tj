@@ -10,11 +10,11 @@ public class MovieGenreConfiguration : IEntityTypeConfiguration<MovieGenre>
     {
         builder.HasKey(mg => new { mg.MovieId, mg.GenreId });
 
-        builder.HasOne<Movie>()
+        builder.HasOne(mg => mg.Movie)
             .WithMany(m => m.MovieGenres)
             .HasForeignKey(mg => mg.MovieId);
 
-        builder.HasOne<Genre>()
+        builder.HasOne(mg => mg.Genre)
             .WithMany(g => g.MovieGenres)
             .HasForeignKey(mg => mg.GenreId);
     }
