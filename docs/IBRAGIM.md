@@ -1,4 +1,4 @@
-# Ибрагим: каталог фильмов, импорт из TMDB и скачивание
+# Ибрагим: каталог фильмов, импорт из Кинопоиска и скачивание
 
 Ветка: `feature/catalog`. Сначала прочитай `00_COMMON.md` и `01_API.md`.
 
@@ -8,17 +8,17 @@
 
 | Класс | Поля |
 |---|---|
-| `Movie` | `TmdbId` (int?), `Title`, `OriginalTitle`, `Description`, `PosterUrl?`, `BackdropUrl?`, `TrailerUrl?`, `VideoUrl?`, `ReleaseDate` (DateOnly?), `DurationMinutes` (int?), `Rating` (decimal), `MovieGenres` |
-| `Genre` | `TmdbId`, `Name`, `MovieGenres` |
+| `Movie` | `ExternalId` (int?, id Кинопоиска), `Title`, `OriginalTitle`, `Description`, `PosterUrl?`, `BackdropUrl?`, `TrailerUrl?`, `VideoUrl?`, `ReleaseYear` (int?), `PremiereDate` (DateOnly?), `DurationMinutes` (int?), `Rating` (decimal), `MovieGenres` |
+| `Genre` | `Name`, `MovieGenres` |
 | `MovieGenre` | `MovieId`, `GenreId` (связь многие-ко-многим, без `BaseEntity`) |
 
 `VideoUrl` пустой - фильм нельзя смотреть онлайн, есть только трейлер и билеты.
 
 ## Application
 
-- DTO: `MovieCardDto`, `MovieDetailsDto`, `GetGenreDto`, `UpdateMovieVideoDto`, `TmdbMovieDto`
+- DTO: `MovieCardDto`, `MovieDetailsDto`, `GetGenreDto`, `UpdateMovieVideoDto`, `MovieInfoDto`
 - Фильтр: `MovieFilter : PaginationFilter` с полями `Search`, `GenreId`, `OnlineOnly`
-- Интерфейсы: `IMovieRepository`, `IGenreRepository`, `ITmdbClient`, `IMovieService`, `IGenreService`
+- Интерфейсы: `IMovieRepository`, `IGenreRepository`, `IMovieInfoClient`, `IMovieService`, `IGenreService`
 
 `IMovieService` содержит метод для Холова:
 
@@ -26,31 +26,55 @@
 Task<MovieCardDto?> FindOrImportAsync(string title, int? year, CancellationToken ct);
 ```
 
-Он ищет фильм в базе. Если нет - ищет в TMDB и сохраняет. Нигде нет - возвращает `null`.
+Он ищет фильм в базе. Если нет - ищет в Кинопоиске и сохраняет. Нигде нет - возвращает `null`.
 **Сделай сигнатуру в среду утром**, даже если внутри пока поиск только по базе.
 
 ## Infrastructure
 
-- `MovieConfiguration`: уникальный индекс на `TmdbId`, индекс на `Title`, длины строк
-- `GenreConfiguration`: уникальный индекс на `TmdbId`
+- `MovieConfiguration`: уникальный индекс на `ExternalId`, индекс на `Title`, длины строк
+- `GenreConfiguration`: уникальный индекс на `Name`
 - `MovieGenreConfiguration`: составной ключ `(MovieId, GenreId)`
 - `MovieRepository`, `GenreRepository`
-- `TmdbClient` через `AddHttpClient<ITmdbClient, TmdbClient>()`
+- `KinopoiskClient` через `AddHttpClient<IMovieInfoClient, KinopoiskClient>()`
 
-### Запросы TMDB
+### Запросы к Kinopoisk API Unofficial
 
-Базовый адрес `https://api.themoviedb.org/3/`, заголовок `Authorization: Bearer <token>`, язык `language=ru-RU`.
+Адрес `https://kinopoiskapiunofficial.tech`, заголовок `X-API-KEY: <ключ>`.
+Ключ хранится в User Secrets: `Kinopoisk:ApiKey`. Документация (Swagger): `https://kinopoiskapiunofficial.tech/documentation/api/`
 
-| Что | Запрос |
+| Что | Запрос | Где список |
+|---|---|---|
+| Новинки | `/api/v2.2/films/premieres?year=2026&month=DECEMBER` | `items` |
+| Популярные | `/api/v2.2/films/collections?type=TOP_POPULAR_MOVIES&page=1` | `items` |
+| Детали | `/api/v2.2/films/{id}` | один объект |
+| Трейлеры | `/api/v2.2/films/{id}/videos` | `items` |
+| Поиск | `/api/v2.1/films/search-by-keyword?keyword=...&page=1` | `films` |
+
+**Сначала сверь пути и поля в Swagger**, потом пиши DTO. Запрос деталей проверен, он работает.
+
+Как переносить поля:
+
+| Кинопоиск | Наш `Movie` |
 |---|---|
-| Жанры | `genre/movie/list` |
-| Новинки | `movie/now_playing?page=1` |
-| Популярные | `movie/popular?page=1` |
-| Детали и трейлер | `movie/{id}?append_to_response=videos&include_video_language=ru,en` |
-| Поиск | `search/movie?query=...&year=...` |
+| `kinopoiskId` (в поиске `filmId`) | `ExternalId` |
+| `nameRu`, если пусто - `nameEn` или `nameOriginal` | `Title` |
+| `nameOriginal`, если пусто - `nameEn` | `OriginalTitle` |
+| `posterUrl` / `coverUrl` | `PosterUrl` / `BackdropUrl` |
+| `year` | `ReleaseYear` |
+| `premiereRu` (только в новинках) | `PremiereDate` |
+| `filmLength` | `DurationMinutes` |
+| `ratingKinopoisk`, если пусто - 0 | `Rating` |
+| `genres[].genre` | `Genre.Name` |
 
-- Постер: `https://image.tmdb.org/t/p/w500` + `poster_path`
-- Трейлер: в `videos.results` найди `site = YouTube` и `type = Trailer`, сохрани `https://www.youtube.com/embed/{key}`
+- Трейлер: возьми видео, где `site` = `YOUTUBE`. Ссылку переведи в вид `https://www.youtube.com/embed/{код}`, иначе плеер на сайте её не покажет.
+- `/api/movies/new`: сортировка по `PremiereDate`, затем по `ReleaseYear`, новые первыми.
+
+### Лимит: 500 запросов в сутки
+
+- На один фильм уходит 2 запроса: детали и трейлер. 60 фильмов - это около 120 запросов.
+- Уже загруженные фильмы повторно не запрашивай.
+- Между запросами пауза 200-300 мс, иначе придёт 429.
+- Сайт всегда читает фильмы из нашей базы, а не напрямую из Кинопоиска.
 
 ## WebApi
 
@@ -67,10 +91,10 @@ Task<MovieCardDto?> FindOrImportAsync(string title, int? year, CancellationToken
 
 ## На что обратить внимание
 
-- Повторный импорт не создаёт дубли: проверяй по `TmdbId`. `VideoUrl` при этом не затирай.
-- Сначала импортируй жанры, потом фильмы.
-- Русского описания может не быть. Тогда запроси английское или оставь пустую строку.
-- TMDB не ответил - сайт работает с тем, что есть в базе. Импорт возвращает 502.
+- Повторный импорт не создаёт дубли: проверяй по `ExternalId`. `VideoUrl` при этом не затирай.
+- Жанры приходят вместе с фильмом. Есть такой `Name` в базе - используй его, нет - создай.
+- Любое поле может прийти пустым (`null`). Нет описания - сохрани пустую строку.
+- Кинопоиск не ответил - сайт работает с тем, что есть в базе. Импорт возвращает 502.
 - Поиск без учёта регистра: `EF.Functions.ILike`, по `Title` и `OriginalTitle`.
 - В списке используй `Select` сразу в DTO, чтобы не грузить лишнее.
 
