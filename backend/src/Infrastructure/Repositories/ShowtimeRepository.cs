@@ -8,6 +8,9 @@ namespace Infrastructure.Repositories;
 
 public class ShowtimeRepository(DataContext context) : IShowtimeRepository
 {
+    // The user chooses a date in Dushanbe time, but the database stores UTC.
+    private static readonly TimeSpan CinemaUtcOffset = TimeSpan.FromHours(5);
+
     public Task<Showtime?> GetByIdAsync(
         int id,
         CancellationToken cancellationToken)
@@ -36,7 +39,10 @@ public class ShowtimeRepository(DataContext context) : IShowtimeRepository
 
         if (date.HasValue)
         {
-            DateTime start = date.Value.Date;
+            DateTime localDay = DateTime.SpecifyKind(
+                date.Value.Date, DateTimeKind.Unspecified);
+            DateTime start = new DateTimeOffset(
+                localDay, CinemaUtcOffset).UtcDateTime;
             DateTime end = start.AddDays(1);
 
             query = query.Where(s =>

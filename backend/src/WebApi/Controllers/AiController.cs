@@ -51,16 +51,30 @@ public class AiController(IAiService aiService) : ControllerBase
                 data = result
             });
         }
+        catch (ArgumentException)
+        {
+            return BadRequest(new
+            {
+                statusCode = 400,
+                message = "Файл ё матн нодуруст аст.",
+                data = (object?)null
+            });
+        }
         catch (HttpRequestException ex)
         {
             return ProviderError(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Gemini did not answer in time.
+            return ProviderError(new HttpRequestException(ex.Message, ex));
         }
     }
 
     [HttpPost("search-by-media")]
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> SearchByMedia(
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         CancellationToken cancellationToken)
     {
         var userId = GetUserId();
@@ -153,9 +167,23 @@ public class AiController(IAiService aiService) : ControllerBase
                 data = result
             });
         }
+        catch (ArgumentException)
+        {
+            return BadRequest(new
+            {
+                statusCode = 400,
+                message = "Файл ё матн нодуруст аст.",
+                data = (object?)null
+            });
+        }
         catch (HttpRequestException ex)
         {
             return ProviderError(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Gemini did not answer in time.
+            return ProviderError(new HttpRequestException(ex.Message, ex));
         }
     }
 

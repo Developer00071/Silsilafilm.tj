@@ -5,6 +5,7 @@ using Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SilsilaFilm.Domain.Entities;
 
 namespace Infrastructure.Data.Seed;
 
@@ -15,12 +16,19 @@ public class DataSeeder(
     IOptions<AdminOptions> adminOptions,
     ILogger<DataSeeder> logger)
 {
+    private const int ShowtimeDays = 3;
+    private const decimal TicketPrice = 40;
+
+    // Hours in UTC: 10:00, 13:00, 16:00, 19:00 and 21:30 in Dushanbe.
+    private static readonly double[] ShowtimeHours = [5, 8, 11, 14, 16.5];
+
     private const string PosterUrlFormat = "https://kinopoiskapiunofficial.tech/images/posters/kp/{0}.jpg";
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await SeedAdminAsync(cancellationToken);
         await SeedMoviesAsync(cancellationToken);
+        await SeedShowtimesAsync(cancellationToken);
     }
 
     private async Task SeedAdminAsync(CancellationToken cancellationToken)
@@ -87,5 +95,43 @@ public class DataSeeder(
 
         await context.SaveChangesAsync(cancellationToken);
         logger.LogInformation("{Count} test movies were added.", MovieSeedData.Movies.Length);
+    }
+
+    /// <summary>Adds a hall and showtimes for the next days when there are no upcoming showtimes.</summary>
+    private async Task SeedShowtimesAsync(CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+
+        if (await context.Showtimes.AnyAsync(s => s.StartsAt > now, cancellationToken))
+            return;
+
+        var hall = await context.Halls.OrderBy(h => h.Id).FirstOrDefaultAsync(cancellationToken);
+
+        if (hall is null)
+        {
+            hall = new Hall { Name = "Зал 1", Rows = 8, SeatsPerRow = 10 };
+            context.Halls.Add(hall);
+        }
+
+        var movieIds = await context.Movies.OrderBy(m => m.Id).Select(m => m.Id).ToListAsync(cancellationToken);
+
+        if (movieIds.Count == 0)
+            return;
+
+        var starts = Enumerable.Range(0, ShowtimeDays)
+            .SelectMany(day => ShowtimeHours.Select(hour => now.Date.AddDays(day).AddHours(hour)))
+            .Where(start => start > now)
+            .ToList();
+
+        context.Showtimes.AddRange(starts.Select((start, index) => new Showtime
+        {
+            MovieId = movieIds[index % movieIds.Count],
+            Hall = hall,
+            StartsAt = start,
+            Price = TicketPrice
+        }));
+
+        await context.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("{Count} test showtimes were added.", starts.Count);
     }
 }

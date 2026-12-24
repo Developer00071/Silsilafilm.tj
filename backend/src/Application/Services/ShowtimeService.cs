@@ -91,7 +91,12 @@ public class ShowtimeService(
         CreateShowtimeDto dto,
         CancellationToken cancellationToken)
     {
-        if (dto.StartsAt <= DateTime.UtcNow)
+        // PostgreSQL accepts only UTC. A time without a zone is treated as UTC.
+        var startsAt = dto.StartsAt.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(dto.StartsAt, DateTimeKind.Utc)
+            : dto.StartsAt.ToUniversalTime();
+
+        if (startsAt <= DateTime.UtcNow)
         {
             return Response<GetShowtimeDto>.Fail(
                 HttpStatusCode.BadRequest,
@@ -129,7 +134,7 @@ public class ShowtimeService(
         {
             MovieId = dto.MovieId,
             HallId = dto.HallId,
-            StartsAt = dto.StartsAt,
+            StartsAt = startsAt,
             Price = dto.Price
         };
 

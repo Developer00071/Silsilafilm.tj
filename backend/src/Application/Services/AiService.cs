@@ -230,33 +230,19 @@ public class AiService(
             if (aiResults.Count == 0)
                 return (IReadOnlyList<MediaSearchResultDto>)[];
 
-            var movies = await GetAllMoviesForLookupAsync(
-                cancellationToken);
+            var matchedResults = new List<MediaSearchResultDto>();
 
-            var matchedResults = aiResults
-                .Select(result =>
-                {
-                    var movie = movies.FirstOrDefault(candidate =>
-                        string.Equals(
-                            candidate.Title?.Trim(),
-                            result.Title,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        (!result.Year.HasValue ||
-                         candidate.ReleaseYear == result.Year.Value));
+            foreach (var result in aiResults)
+            {
+                result.Movie = await FindInCatalogAsync(
+                    result.Title,
+                    result.Year,
+                    cancellationToken);
 
-                    return new MediaSearchResultDto
-                    {
-                        Title = result.Title,
-                        Year = result.Year,
-                        Confidence = result.Confidence,
-                        Movie = movie
-                    };
-                })
-                .OrderByDescending(result => result.Confidence)
-                .Take(3)
-                .ToList();
+                matchedResults.Add(result);
+            }
 
-            return matchedResults;
+            return (IReadOnlyList<MediaSearchResultDto>)matchedResults;
         });
     }
 
@@ -304,43 +290,32 @@ public class AiService(
             .ToList();
     }
 
-    private async Task<List<MovieCardDto>> GetAllMoviesForLookupAsync(
+    /// <summary>
+    /// AI returns an English title, while Title in the catalog is Russian.
+    /// The catalog search checks both Title and OriginalTitle.
+    /// </summary>
+    private async Task<MovieCardDto?> FindInCatalogAsync(
+        string title,
+        int? year,
         CancellationToken cancellationToken)
     {
-        var firstPage = await _movieService.GetAllAsync(
+        var response = await _movieService.GetAllAsync(
             new MovieFilter
             {
+                Search = title,
                 PageNumber = 1,
                 PageSize = MoviePageSize
             },
             cancellationToken);
 
-        var movies = firstPage.Data?.ToList() ?? [];
-
-        var totalPages = (int)Math.Ceiling(
-            firstPage.TotalRecords / (double)MoviePageSize);
-
-        for (var page = 2; page <= totalPages; page++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var response = await _movieService.GetAllAsync(
-                new MovieFilter
-                {
-                    PageNumber = page,
-                    PageSize = MoviePageSize
-                },
-                cancellationToken);
-
-            if (response.Data is null || response.Data.Count == 0)
-                break;
-
-            movies.AddRange(response.Data);
-        }
-
-        return movies
-            .DistinctBy(movie => movie.Id)
-            .ToList();
+        // Release years may differ by one between countries.
+        return response.Data?
+            .Where(movie =>
+                !year.HasValue ||
+                !movie.ReleaseYear.HasValue ||
+                Math.Abs(movie.ReleaseYear.Value - year.Value) <= 1)
+            .OrderBy(movie => Math.Abs((movie.ReleaseYear ?? 0) - (year ?? 0)))
+            .FirstOrDefault();
     }
 
     private async Task<T> ExecuteAndLogAsync<T>(
