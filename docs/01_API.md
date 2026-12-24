@@ -32,6 +32,16 @@
 
 `data` у `/api/users/me` - только объект `user`.
 
+## Подписка (Абдулло)
+
+| Метод | Маршрут | Доступ | Тело / ответ |
+|---|---|---|---|
+| GET | `/api/subscriptions/plans` | 🌐 | `[{ id, title, months, price }]` |
+| GET | `/api/subscriptions/my` | 🔑 | `{ isActive, planTitle, endsAt }`, без подписки `isActive: false` |
+| POST | `/api/subscriptions` | 🔑 | `{ planId }`. Подписка уже действует - 409 |
+
+Оплата тестовая: подписка включается сразу, карту не спрашиваем.
+
 ## Избранное и прогресс (Абдулло)
 
 | Метод | Маршрут | Доступ | Тело / ответ |
@@ -50,7 +60,8 @@
 | GET | `/api/movies` | 🌐 | `?search=&genreId=&onlineOnly=&pageNumber=1&pageSize=20` |
 | GET | `/api/movies/new` | 🌐 | 12 новинок, список `MovieCard` |
 | GET | `/api/movies/{id}` | 🌐 | `MovieDetails` |
-| GET | `/api/movies/{id}/download` | 🌐 | файл MP4 (не JSON). Нет видео - 404 |
+| GET | `/api/movies/{id}/watch` | 🔑 + подписка | `{ videoUrl, downloadUrl }` - ссылки с токеном на 6 часов. Нет подписки - 403, нет видео - 404 |
+| GET | `/api/movies/{id}/download?token=` | по токену | файл MP4 (не JSON). Адрес берём из `/watch` |
 | GET | `/api/genres` | 🌐 | `[{ id, name }]` |
 | POST | `/api/movies/import` | 👑 | загрузить фильмы из Кинопоиска |
 | PUT | `/api/movies/{id}/video` | 👑 | `{ videoUrl }` |
@@ -66,6 +77,8 @@
 ```json
 { "originalTitle": "Sintel", "description": "...", "backdropUrl": "https://...", "durationMinutes": 15, "trailerUrl": "https://www.youtube.com/embed/...", "videoUrl": "/videos/sintel.mp4" }
 ```
+
+`videoUrl` здесь только показывает, что фильм есть онлайн. Сам файл `/videos/*.mp4` без токена не открывается (403): адрес для плеера даёт `/api/movies/{id}/watch`.
 
 `trailerUrl`, `videoUrl`, `posterUrl`, `backdropUrl`, `releaseYear` и `durationMinutes` могут быть `null`.
 

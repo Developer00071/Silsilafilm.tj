@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Application.DTOs.Movies;
 using Application.Filters;
 using Application.Interfaces.Repositories;
@@ -32,7 +31,7 @@ public class MovieRepository(DataContext context) : IMovieRepository
         var movies = await query.OrderBy(m => m.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(ToCard())
+            .Select(MovieProjections.ToCard)
             .ToListAsync(ct);
 
         return (movies, totalRecords);
@@ -73,7 +72,7 @@ public class MovieRepository(DataContext context) : IMovieRepository
             .ThenByDescending(m => m.ReleaseYear)
             .ThenByDescending(m => m.Id)
             .Take(count)
-            .Select(ToCard())
+            .Select(MovieProjections.ToCard)
             .ToListAsync(ct);
     }
 
@@ -81,7 +80,7 @@ public class MovieRepository(DataContext context) : IMovieRepository
     {
         return context.Movies.AsNoTracking()
             .Where(m => m.ExternalId == externalId)
-            .Select(ToCard())
+            .Select(MovieProjections.ToCard)
             .FirstOrDefaultAsync(ct);
     }
 
@@ -177,23 +176,5 @@ public class MovieRepository(DataContext context) : IMovieRepository
         var missing = names.Except(genres.Select(g => g.Name)).Select(name => new Genre { Name = name });
 
         return [.. genres, .. missing];
-    }
-
-    private Expression<Func<Movie, MovieCardDto>> ToCard()
-    {
-        return m => new MovieCardDto
-    {
-        Id = m.Id,
-        Title = m.Title,
-        PosterUrl = m.PosterUrl,
-        ReleaseYear = m.ReleaseYear,
-        Rating = m.Rating,
-        IsOnline = !string.IsNullOrEmpty(m.VideoUrl),
-        Genres = context.Genres.AsNoTracking()
-            .Where(g => g.MovieGenres.Any(mg => mg.MovieId == m.Id))
-            .OrderBy(g => g.Name)
-            .Select(g => g.Name)
-            .ToList()
-    };
     }
 }

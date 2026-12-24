@@ -6,7 +6,6 @@ export const USE_MOCKS = env.VITE_USE_MOCKS === 'true'
 const isReady = (flag) => USE_MOCKS || flag === 'true'
 export const HAS_NEW_MOVIES = isReady(env.VITE_HAS_NEW_MOVIES)
 export const HAS_LIBRARY = isReady(env.VITE_HAS_LIBRARY)
-export const HAS_DOWNLOAD = env.VITE_HAS_DOWNLOAD === 'true'
 
 const isLocalFile = (path) => path.startsWith('/demo/')
 // Wikimedia разрешает читать кадры и звук своих видео, но Safari всё равно запрещает.

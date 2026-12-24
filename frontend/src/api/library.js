@@ -28,15 +28,16 @@ export async function setFavorite(movie, isFavorite) {
 }
 
 // Смотреть можно без входа, но сервер помнит прогресс только вошедших.
-const onServer = () => HAS_LIBRARY && Boolean(session.read())
+// У открытых фильмов и демо-ролика нет номера в базе, их прогресс остаётся в браузере.
+const onServer = (movieId) => HAS_LIBRARY && Number(movieId) > 0 && Boolean(session.read())
 
 export const getProgress = async (movieId, signal) =>
-  onServer()
+  onServer(movieId)
     ? getData(`/api/watch-progress/${movieId}`, { signal })
     : readLocal('progress')[movieId] ?? { positionSeconds: 0, durationSeconds: 0 }
 
 export async function saveProgress(movieId, positionSeconds, durationSeconds) {
   const body = { positionSeconds: Math.floor(positionSeconds), durationSeconds: Math.floor(durationSeconds) }
-  if (onServer()) return getData(`/api/watch-progress/${movieId}`, { method: 'PUT', body })
+  if (onServer(movieId)) return getData(`/api/watch-progress/${movieId}`, { method: 'PUT', body })
   writeLocal('progress', { ...readLocal('progress'), [movieId]: body })
 }

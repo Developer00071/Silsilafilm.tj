@@ -53,6 +53,11 @@ export default function HomePage() {
         <OpenFilms films={OPEN_HORROR} />
       </section>
 
+      <section className="section">
+        <header className="section__head"><h2>Одна подписка на всё онлайн</h2><Link to="/subscription">Выбрать тариф</Link></header>
+        <p className="lead">Смотрите онлайн-фильмы целиком, скачивайте их и продолжайте с того же места.</p>
+      </section>
+
       <section className="dive">
         <img src="/demo/poster.jpg" alt="" width="1280" height="720" loading="lazy" />
         <div>

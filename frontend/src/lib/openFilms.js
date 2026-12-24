@@ -86,6 +86,6 @@ export function withOpenCopy(movie, useCopy) {
   const copy = findCopy(movie)
   if (!copy) return movie
   const { title, videoUrl, hdUrl, ...rest } = copy
-  return { ...movie, ...rest, ...(useCopy && { videoUrl, hdUrl }), sceneKey: movie.videoUrl }
+  return { ...movie, ...rest, ...(useCopy && { videoUrl, hdUrl }), sceneKey: movie.sceneKey ?? movie.videoUrl }
 }
 export const hasOpenCopy = (movie) => Boolean(findCopy(movie))

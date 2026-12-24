@@ -2,11 +2,13 @@
 import { genres, movies, showtimes } from './data.js'
 
 const DB_KEY = 'silsila.mock-db'
-const load = () => JSON.parse(localStorage.getItem(DB_KEY)) ?? { users: [], tickets: [], favorites: {}, progress: {} }
+const load = () => JSON.parse(localStorage.getItem(DB_KEY)) ?? { users: [], tickets: [], favorites: {}, progress: {}, subscriptions: {} }
 const save = (db) => localStorage.setItem(DB_KEY, JSON.stringify(db))
 
 const reply = (status, data = null, message = 'OK', extra = {}) =>
   new Response(JSON.stringify({ statusCode: status, message, data, ...extra }), { status })
+
+const PLANS = [{ id: 1, title: 'Месяц', months: 1, price: 30 }, { id: 2, title: 'Год', months: 12, price: 300 }]
 
 const card = ({ originalTitle, description, backdropUrl, durationMinutes, trailerUrl, videoUrl, ...rest }) => rest
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -66,7 +68,28 @@ export async function mockFetch(url, { method = 'GET', headers = {}, body } = {}
       : reply(404, null, 'Сеанс не найден')
   }
 
+  if (route === 'GET /api/subscriptions/plans') return reply(200, PLANS)
+
   if (!user) return reply(401, null, 'Нужно войти в аккаунт')
+
+  db.subscriptions ??= {}
+  const subscription = db.subscriptions[user.id]
+  const isActive = new Date(subscription?.endsAt) > new Date()
+  if (route === 'GET /api/subscriptions/my') return reply(200, isActive ? subscription : { isActive: false, planTitle: null, endsAt: null })
+  if (route === 'POST /api/subscriptions') {
+    if (isActive) return reply(409, null, 'Подписка уже действует')
+    const plan = PLANS.find((item) => item.id === json.planId)
+    const endsAt = new Date()
+    endsAt.setMonth(endsAt.getMonth() + plan.months)
+    db.subscriptions[user.id] = { isActive: true, planTitle: plan.title, endsAt: endsAt.toISOString() }
+    save(db)
+    return reply(200, db.subscriptions[user.id])
+  }
+  if (method === 'GET' && /^\/api\/movies\/\d+\/watch$/.test(pathname)) {
+    const { videoUrl } = movies.find((m) => m.id === id) ?? {}
+    if (!videoUrl) return reply(404, null, 'Этот фильм нельзя смотреть онлайн')
+    return isActive ? reply(200, { videoUrl, downloadUrl: videoUrl }) : reply(403, null, 'Для просмотра нужна подписка')
+  }
 
   if (route === 'GET /api/users/me') return reply(200, user)
   if (route === 'GET /api/tickets/my') return reply(200, db.tickets.filter((t) => t.userId === user.id))
