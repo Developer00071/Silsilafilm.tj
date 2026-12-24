@@ -41,6 +41,15 @@ export default function HomePage() {
         </Loaded>
       </section>
 
+      <section className="dive">
+        <img src="/demo/poster.jpg" alt="" width="1280" height="720" loading="lazy" />
+        <div>
+          <h2>Окажитесь внутри фильма</h2>
+          <p className="lead">Вы сидите в 3D-зале. В потоп вода выходит из экрана и заливает ряды, в бою летят искры и дрожит кресло.</p>
+          <Link className="button" to="/watch/demo">Попробовать за минуту</Link>
+        </div>
+      </section>
+
       <section className="section section--split" id="photo">
         <div>
           <h2>Найди фильм по фото</h2>

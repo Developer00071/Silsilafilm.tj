@@ -1,123 +1,129 @@
 import * as THREE from 'three'
-import { COLORS } from './ikat.js'
+import { SEAT_COLORS, createHall } from './cinemaHall.js'
+import { createHallEffects } from './hallEffects.js'
+import { createDirector } from '../immersion/director.js'
 import { drawPoster } from './poster.js'
 
-const SEAT_GAP = 0.78
-const ROW_GAP = 1.15
-const ROW_RISE = 0.34
-const CURVE = 0.022
-const SCREEN_Z = -4.6
-
 const seatKey = (row, seat) => `${row}-${seat}`
+const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 
-/** Зал в 3D. Ряд 1 - у экрана. Камера умеет садиться на выбранное место. */
-export function createHallScene(container, { rows, seatsPerRow, movie, calm, onSeat }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setClearColor('#12081a')
-  container.append(renderer.domElement)
-  const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog('#12081a', 12, 30)
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60)
-  const disposables = []
-  const keep = (item) => (disposables.push(item), item)
-
-  const screenWidth = Math.max(seatsPerRow * SEAT_GAP * 1.15, 7)
-  const screenHeight = screenWidth * 0.5
-  const screenY = 0.9 + screenHeight / 2
-
+function posterScreen(movie) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1200
-  canvas.height = 600
+  canvas.width = 1280
+  canvas.height = 720
   const ctx = canvas.getContext('2d')
-  const texture = keep(new THREE.CanvasTexture(canvas))
-  texture.colorSpace = THREE.SRGBColorSpace
   const art = drawPoster(movie)
-  const artHeight = (art.height * 1200) / art.width
-  ctx.drawImage(art, 0, 600 - artHeight, 1200, artHeight)
+  const height = (art.height * 1280) / art.width
+  ctx.drawImage(art, 0, 720 - height, 1280, height)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  return texture
+}
 
-  const screen = new THREE.Mesh(
-    keep(new THREE.PlaneGeometry(screenWidth, screenHeight)),
-    keep(new THREE.MeshBasicMaterial({ map: texture, fog: false })))
-  screen.position.set(0, screenY, SCREEN_Z)
-  scene.add(screen)
+/**
+ * Выбор места: камера смотрит на зал от экрана, пролетает к креслу, садится, и можно осмотреться.
+ * video - элемент с роликом, который пойдёт на экране, когда погаснет свет.
+ * getState и onEffect - см. createDirector. Кадры видео должны быть доступны для чтения.
+ */
+export function createHallScene(container, { rows, seatsPerRow, movie, video, calm, getState, onEffect, onSeat, onHover = () => {}, onTap }) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  container.append(renderer.domElement)
+  const hall = createHall(renderer, { rows, seatsPerRow })
+  const { screen } = hall
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.08, 80)
+  const canvas = renderer.domElement
 
-  scene.add(new THREE.HemisphereLight('#e9c9ff', '#3a1236', 1.5))
-  const glow = new THREE.PointLight(COLORS.saffron, 90, 26, 1.7)
-  glow.position.set(0, screenY, SCREEN_Z + 1.6)
-  scene.add(glow)
-  // Свет из-за спины зрителей: без него спинки кресел сливаются с полом.
-  const fill = new THREE.DirectionalLight('#ffe2c4', 1.9)
-  fill.position.set(3, 7, 14)
-  scene.add(fill)
+  const poster = posterScreen(movie)
+  const film = new THREE.VideoTexture(video)
+  film.colorSpace = THREE.SRGBColorSpace
+  hall.screenMaterial.map = poster
+  hall.screenMaterial.color.set('#ffffff')
 
-  // Ступени амфитеатра.
-  const stepMaterial = keep(new THREE.MeshStandardMaterial({ color: '#2c1433', roughness: 0.95 }))
-  const stepGeometry = keep(new THREE.BoxGeometry(seatsPerRow * SEAT_GAP + 3, 1, ROW_GAP))
-  const seatPosition = (row, seat) => {
-    const x = (seat - (seatsPerRow + 1) / 2) * SEAT_GAP
-    return new THREE.Vector3(x, (row - 1) * ROW_RISE, (row - 1) * ROW_GAP - x * x * CURVE)
-  }
-  for (let row = 0; row <= rows + 1; row++) {
-    const step = new THREE.Mesh(stepGeometry, stepMaterial)
-    step.position.set(0, (row - 1) * ROW_RISE - 0.5, (row - 1) * ROW_GAP)
-    scene.add(step)
-  }
+  const effects = createHallEffects(hall, film)
+  const director = createDirector({ video, canRead: true, getState, onEffect })
+  // Точка перед экраном, куда зрителя затягивает в сильной сцене.
+  const inside = new THREE.Vector3(0, screen.y - 0.15, screen.z + 6)
+  let pull = 0
 
-  const count = rows * seatsPerRow
-  const seatMaterial = keep(new THREE.MeshStandardMaterial({ roughness: 0.7 }))
-  const cushion = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.6, 0.2, 0.5)), seatMaterial, count)
-  const back = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.6, 0.66, 0.13)), seatMaterial, count)
-  const matrix = new THREE.Matrix4()
-  const seats = []
-  for (let row = 1; row <= rows; row++) {
-    for (let seat = 1; seat <= seatsPerRow; seat++) {
-      const index = seats.length
-      const p = seatPosition(row, seat)
-      cushion.setMatrixAt(index, matrix.makeTranslation(p.x, p.y + 0.36, p.z))
-      back.setMatrixAt(index, matrix.makeTranslation(p.x, p.y + 0.68, p.z + 0.27))
-      seats.push({ row, seat })
-    }
-  }
-  scene.add(cushion, back)
-
-  const palette = {
-    free: new THREE.Color(COLORS.teal), taken: new THREE.Color('#4a3350'), chosen: new THREE.Color(COLORS.saffron),
-  }
   let taken = new Set()
+  let chosen = new Set()
+  let hovered = null
+  const paint = ({ row, seat }) => {
+    const key = seatKey(row, seat)
+    const state = chosen.has(key) ? 'chosen' : taken.has(key) ? 'taken' : hovered && seatKey(hovered.row, hovered.seat) === key ? 'hover' : 'free'
+    hall.paintSeat(row, seat, SEAT_COLORS[state])
+  }
   function setSeats(takenSeats, chosenSeats) {
     taken = new Set(takenSeats.map((s) => seatKey(s.row, s.seat)))
-    const chosen = new Set(chosenSeats.map((s) => seatKey(s.row, s.seat)))
-    seats.forEach(({ row, seat }, i) => {
-      const key = seatKey(row, seat)
-      const color = chosen.has(key) ? palette.chosen : taken.has(key) ? palette.taken : palette.free
-      cushion.setColorAt(i, color)
-      back.setColorAt(i, color)
-    })
-    cushion.instanceColor.needsUpdate = back.instanceColor.needsUpdate = true
+    chosen = new Set(chosenSeats.map((s) => seatKey(s.row, s.seat)))
+    for (let row = 1; row <= rows; row++) for (let seat = 1; seat <= seatsPerRow; seat++) paint({ row, seat })
+  }
+  function hover(place) {
+    if (place?.row === hovered?.row && place?.seat === hovered?.seat) return
+    const previous = hovered
+    hovered = place
+    if (previous) paint(previous)
+    if (place) paint(place)
+    onHover(place)
   }
 
-  const depth = rows * ROW_GAP
-  const overview = () => {
-    const narrow = Math.max(1, 1.5 / camera.aspect)
-    return {
-      position: new THREE.Vector3(0, rows * ROW_RISE + 3.6 * narrow, depth + 3.2 * narrow),
-      look: new THREE.Vector3(0, 1.1, -0.5),
-    }
+  const helper = new THREE.Object3D()
+  const facing = (from, to) => {
+    // Камера смотрит вдоль -z, обычный объект - вдоль +z.
+    helper.position.copy(from)
+    helper.lookAt(from.clone().multiplyScalar(2).sub(to))
+    return helper.quaternion.clone()
   }
+  const screenPoint = new THREE.Vector3(0, screen.y - 0.35, screen.z)
+  function overview() {
+    const narrow = Math.max(1, 1.45 / camera.aspect)
+    const from = new THREE.Vector3(0, Math.min(hall.size.height - 0.5, 6.1 + narrow * 0.5), hall.size.front + 1.1)
+    const to = hall.seatPosition((rows + 1) / 2, (seatsPerRow + 1) / 2).add(new THREE.Vector3(0, 0.1, 0))
+    camera.fov = Math.min(78, 50 * narrow)
+    camera.updateProjectionMatrix()
+    return { position: from, turn: facing(from, to) }
+  }
+
   let seated = null
-  const goal = { position: new THREE.Vector3(), look: new THREE.Vector3() }
-  const look = new THREE.Vector3()
-  const pointer = new THREE.Vector2(9, 9)
-  const sway = new THREE.Vector2()
+  let flight = null
+  const look = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 }
+  const base = { position: new THREE.Vector3(), turn: new THREE.Quaternion() }
 
-  /** null - общий вид зала. */
+  /** null - общий вид. Первый раз камера облетает кресло, потом просто пересаживается. */
   function sitAt(place) {
+    const from = { position: camera.position.clone(), turn: camera.quaternion.clone() }
+    const wasSeated = Boolean(seated)
     seated = place
-    if (place) {
-      goal.position.copy(seatPosition(place.row, place.seat)).add(new THREE.Vector3(0, 1.18, 0.1))
-      goal.look.set(0, screenY, SCREEN_Z)
-    } else Object.assign(goal, overview())
+    look.toYaw = look.toPitch = look.yaw = look.pitch = 0
+    if (!place) {
+      const view = overview()
+      flight = { stops: [from, view], time: 0, duration: 1.8 }
+    } else {
+      const eye = hall.eyeAt(place.row, place.seat)
+      const end = { position: eye, turn: facing(eye, screenPoint) }
+      const seat = hall.seatPosition(place.row, place.seat)
+      if (wasSeated) flight = { stops: [from, end], time: 0, duration: 1.1 }
+      else {
+        const near = seat.clone().add(new THREE.Vector3(0.35, 1.75, -2.5))
+        const above = seat.clone().add(new THREE.Vector3(0.75, 2.0, -0.55))
+        flight = {
+          time: 0, duration: 3.4,
+          stops: [from, { position: near, turn: facing(near, seat.clone().add(new THREE.Vector3(0, 0.75, 0.2))) },
+            { position: above, turn: facing(above, seat.clone().add(new THREE.Vector3(-3, 1.3, 0.2))) }, end],
+        }
+      }
+    }
+    if (calm) flight.duration = 0.001
+    const last = flight.stops.at(-1)
+    base.position.copy(last.position)
+    base.turn.copy(last.turn)
+    flight.path = new THREE.CatmullRomCurve3(flight.stops.map((stop) => stop.position), false, 'centripetal')
   }
+
+  let isDark = false
+  let houseLight = 1
+  const setDark = (value) => { isDark = value }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container
@@ -125,64 +131,155 @@ export function createHallScene(container, { rows, seatsPerRow, movie, calm, onS
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(width, height)
     camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    if (!seated) sitAt(null)
+    const view = overview()
+    if (!seated) {
+      base.position.copy(view.position)
+      base.turn.copy(view.turn)
+      if (!flight) {
+        camera.position.copy(base.position)
+        camera.quaternion.copy(base.turn)
+      }
+    }
   }
   const observer = new ResizeObserver(resize)
   observer.observe(container)
   resize()
-  camera.position.copy(goal.position)
-  look.copy(goal.look)
 
   const raycaster = new THREE.Raycaster()
-  const pick = () => {
-    raycaster.setFromCamera(pointer, camera)
-    const hit = raycaster.intersectObjects([cushion, back])[0]
-    return hit && seats[hit.instanceId]
-  }
+  const pointer = new THREE.Vector2(9, 9)
+  let drag = null
+  let moved = false
   const locate = (event) => {
-    const box = renderer.domElement.getBoundingClientRect()
-    pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2)
+    const area = canvas.getBoundingClientRect()
+    pointer.set(((event.clientX - area.left) / area.width) * 2 - 1, 1 - ((event.clientY - area.top) / area.height) * 2)
   }
-  const onMove = (event) => {
-    locate(event)
-    sway.copy(pointer)
-    const place = pick()
-    renderer.domElement.style.cursor = place && !taken.has(seatKey(place.row, place.seat)) ? 'pointer' : ''
+  function pick() {
+    if (flight) return null
+    raycaster.setFromCamera(pointer, camera)
+    const hit = raycaster.intersectObject(hall.pickable)[0]
+    const place = hit && hall.seatAt(hit.instanceId)
+    return place && !taken.has(seatKey(place.row, place.seat)) ? place : null
   }
-  const onClick = (event) => {
-    locate(event)
-    const place = pick()
-    if (place && !taken.has(seatKey(place.row, place.seat))) onSeat(place)
+  const handlers = {
+    pointerdown(event) {
+      drag = { x: event.clientX, y: event.clientY }
+      moved = false
+      canvas.setPointerCapture(event.pointerId)
+    },
+    pointermove(event) {
+      locate(event)
+      if (drag) {
+        const dx = event.clientX - drag.x
+        const dy = event.clientY - drag.y
+        if (Math.abs(dx) + Math.abs(dy) > 5) moved = true
+        if (moved && seated) {
+          look.toYaw = THREE.MathUtils.clamp(look.toYaw + dx * 0.0052, -2.9, 2.9)
+          look.toPitch = THREE.MathUtils.clamp(look.toPitch + dy * 0.0042, -0.8, 0.8)
+        }
+        if (moved) drag = { x: event.clientX, y: event.clientY }
+      } else if (event.pointerType === 'mouse') {
+        const place = seated ? null : pick()
+        hover(place)
+        canvas.style.cursor = place ? 'pointer' : seated ? 'grab' : ''
+      }
+    },
+    pointerup(event) {
+      locate(event)
+      const place = !moved && !seated && pick()
+      drag = null
+      hover(null)
+      if (place) onSeat(place)
+      else if (!moved && seated) onTap?.()
+    },
+    pointercancel() { drag = null },
+    pointerleave() { hover(null) },
   }
-  renderer.domElement.addEventListener('pointermove', onMove)
-  renderer.domElement.addEventListener('click', onClick)
+  for (const [name, handler] of Object.entries(handlers)) canvas.addEventListener(name, handler)
+
+  // Средний цвет кадра окрашивает зал.
+  const probe = document.createElement('canvas')
+  probe.width = probe.height = 4
+  const probeContext = probe.getContext('2d', { willReadFrequently: true })
+  const tint = new THREE.Color('#fff')
+  const goal = new THREE.Color('#fff')
+  let nextProbe = 0
+  function readScreen(source) {
+    probeContext.drawImage(source, 0, 0, 4, 4)
+    const { data } = probeContext.getImageData(0, 0, 4, 4)
+    const sum = [0, 0, 0]
+    for (let i = 0; i < data.length; i++) if (i % 4 < 3) sum[i % 4] += data[i] / 16 / 255
+    goal.setRGB(...sum, THREE.SRGBColorSpace)
+  }
 
   const clock = new THREE.Timer()
-  const eye = new THREE.Vector3()
-  renderer.setAnimationLoop((now) => {
-    clock.update(now)
-    const k = calm ? 1 : 1 - Math.exp(-Math.min(clock.getDelta(), 0.05) * 3.4)
-    eye.copy(goal.position)
-    if (!calm && !seated) eye.x += sway.x * 0.9
-    camera.position.lerp(eye, k)
-    look.lerp(goal.look, k)
-    camera.lookAt(look)
-    if (!calm) glow.intensity = 90 + Math.sin(now / 420) * 9 + Math.sin(now / 150) * 4
-    renderer.render(scene, camera)
+  const yawTurn = new THREE.Quaternion()
+  const pitchTurn = new THREE.Quaternion()
+  const [axisX, axisY] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]
+  renderer.setAnimationLoop((ms) => {
+    clock.update(ms)
+    // Метка первого кадра бывает раньше создания таймера, тогда разница отрицательная.
+    const delta = THREE.MathUtils.clamp(clock.getDelta(), 0, 0.05)
+    const state = director.update(delta, ms / 1000)
+    if (flight) {
+      flight.time += delta
+      const t = Math.min(1, ease(Math.min(1, flight.time / flight.duration)))
+      flight.path.getPoint(t, camera.position)
+      const at = t * (flight.stops.length - 1)
+      const i = Math.min(Math.floor(at), flight.stops.length - 2)
+      camera.quaternion.slerpQuaternions(flight.stops[i].turn, flight.stops[i + 1].turn, THREE.MathUtils.smoothstep(at - i, 0, 1))
+      if (flight.time >= flight.duration) flight = null
+    } else {
+      const k = 1 - Math.exp(-delta * 9)
+      look.yaw += (look.toYaw - look.yaw) * k
+      look.pitch += (look.toPitch - look.pitch) * k
+      yawTurn.setFromAxisAngle(axisY, look.yaw)
+      pitchTurn.setFromAxisAngle(axisX, look.pitch)
+      camera.quaternion.copy(yawTurn).multiply(base.turn).multiply(pitchTurn)
+      camera.position.copy(base.position)
+      if (!seated && !calm) {
+        camera.position.x += Math.sin(ms / 4200) * 0.35
+        camera.position.y += Math.sin(ms / 5600) * 0.08
+      }
+    }
+
+    pull += ((seated && !state.calm ? Math.min(1, state.strongest * 1.15) : 0) - pull) * (1 - Math.exp(-delta * 1.1))
+    const showsFilm = isDark && video.readyState >= 2
+    if (!flight) camera.position.lerp(inside, pull * 0.74)
+    const push = effects.update(state, delta, camera, container.clientHeight, showsFilm)
+    if (seated) {
+      camera.position.x += push.x
+      camera.position.y += push.y
+      camera.rotateZ(push.roll)
+    }
+
+    houseLight += ((isDark ? 0 : 1) - houseLight) * (1 - Math.exp(-delta * 1.6))
+    hall.setHouse(houseLight)
+    const map = showsFilm ? film : poster
+    if (hall.screenMaterial.map !== map) {
+      hall.screenMaterial.map = map
+      hall.screenMaterial.needsUpdate = true
+    }
+    if (ms > nextProbe) {
+      nextProbe = ms + 120
+      readScreen(showsFilm ? video : poster.image)
+    }
+    tint.lerp(goal, 1 - Math.exp(-delta * 6))
+    hall.screenLight.color.copy(tint)
+    hall.screenLight.intensity = 26 + 130 * (1 - houseLight)
+    renderer.render(hall.scene, camera)
   })
 
   return {
-    setSeats,
-    sitAt,
+    setSeats, sitAt, setDark, startAudio: director.startAudio,
     destroy() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
-      cushion.dispose()
-      back.dispose()
-      disposables.forEach((item) => item.dispose())
+      film.dispose()
+      poster.dispose()
+      effects.dispose()
+      hall.dispose()
       renderer.dispose()
-      renderer.domElement.remove()
+      canvas.remove()
     },
   }
 }

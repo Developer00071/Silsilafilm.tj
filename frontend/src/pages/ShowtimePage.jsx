@@ -69,22 +69,16 @@ export default function ShowtimePage() {
     <Loaded state={info}>
       {({ showtime, movie }) => (
         <section className="booking">
-          <header className="booking__head">
-            <h1>{showtime.movieTitle}</h1>
-            <p>{formatDateTime(showtime.startsAt)}, {showtime.hallName}. <Link to={`/movies/${movie.id}`}>О фильме</Link></p>
-          </header>
           <Loaded state={seats}>
             {(hall) => (
               <>
-                <div className="booking__stage">
-                  <HallStage hall={hall} movie={movie} chosen={chosen} seatedAt={seatedAt} onToggle={toggle} />
-                  <p className="booking__view">
-                    {seatedAt
-                      ? <><span>Вид с места: ряд {seatedAt.row}, место {seatedAt.seat}</span><button className="link" onClick={() => setSeatedAt(null)}>Показать весь зал</button></>
-                      : <span>Выберите место, и камера сядет на него</span>}
-                  </p>
-                </div>
+                <HallStage hall={hall} movie={movie} chosen={chosen} seatedAt={seatedAt} onToggle={toggle}
+                  onStandUp={() => setSeatedAt(null)} />
                 <div className="booking__side">
+                  <header className="booking__head">
+                    <h1>{showtime.movieTitle}</h1>
+                    <p>{formatDateTime(showtime.startsAt)}, {showtime.hallName}. <Link to={`/movies/${movie.id}`}>О фильме</Link></p>
+                  </header>
                   <SeatMap hall={hall} chosen={chosen} onToggle={toggle} />
                   <div className="booking__total">
                     <p>

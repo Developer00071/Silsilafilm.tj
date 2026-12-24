@@ -182,14 +182,18 @@ textarea { resize: vertical; }
 .auth input { background: var(--ground); }
 
 /* Выбор места */
-.booking { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(20rem, 1fr); gap: 1.5rem clamp(1.5rem, 3vw, 3rem); padding: 1.5rem var(--gutter) 4rem; }
-.booking__head { grid-column: 1 / -1; display: grid; gap: 0.4rem; }
-.booking__head h1 { font-size: clamp(1.5rem, 3vw, 2.4rem); }
-.booking__stage { display: grid; gap: 0.75rem; align-content: start; }
-.hall { height: min(64vh, 38rem); border-radius: var(--radius); overflow: hidden; background: #12081a; }
-.hall canvas { display: block; touch-action: pan-y; }
-.booking__view { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
-.booking__side { display: grid; gap: 1.5rem; align-content: start; }
+.booking { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; min-height: calc(100svh - 4rem); }
+.booking > .state { grid-column: 1 / -1; }
+.booking__head { display: grid; gap: 0.4rem; }
+.booking__head h1 { font-size: 1.5rem; }
+.booking__side { display: grid; gap: 1.5rem; align-content: start; padding: 1.5rem; }
+.hall { position: relative; background: #060405; overflow: hidden; }
+.hall > video { display: none; }
+.hall__canvas { position: absolute; inset: 0; }
+.hall__canvas canvas { display: block; touch-action: pan-y; }
+.hall__bar { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 1rem; padding: 3rem 1.25rem 1.25rem; background: linear-gradient(transparent, rgb(6 4 5 / 0.85) 60%); pointer-events: none; }
+.hall__bar .button { padding: 0.55rem 1rem; pointer-events: auto; }
+.hall__bar b { color: var(--saffron); margin-right: 0.5rem; }
 .booking__total { display: grid; gap: 0.9rem; }
 .booking__total b { font: 800 1.6rem var(--display); margin-right: 0.4rem; }
 .seats { display: grid; gap: 0.35rem; }
@@ -220,17 +224,53 @@ textarea { resize: vertical; }
 .ticket__place { display: grid; align-content: center; gap: 0.75rem; padding: 1.2rem 1.4rem; border-left: 2px dashed #b99a9f; text-align: center; }
 .ticket__place dd { font: 800 1.9rem/1 var(--display); color: #b30f33; }
 
-/* Плеер */
-.watch { display: grid; gap: 1.25rem; padding: 1.5rem var(--gutter) 4rem; }
+/* Плеер с погружением. --pull: 0 - обычный кадр, 1 - зритель внутри сцены */
+.watch { display: grid; gap: 1.5rem; padding-bottom: 4rem; }
+.watch__head { display: grid; gap: 0.5rem; padding: 0 var(--gutter); }
 .watch h1 { font-size: clamp(1.4rem, 3vw, 2.2rem); }
-.watch video { width: 100%; max-height: 76vh; background: #000; border-radius: var(--radius); }
+.cinema { --pull: 0; position: relative; display: grid; place-items: center; height: calc(100svh - 4rem); min-height: 22rem; overflow: hidden; background: #07040a; outline: none; }
+.cinema:fullscreen { height: 100%; }
+.cinema--idle { cursor: none; }
+.cinema__hall { position: absolute; inset: 0; }
+.cinema__hall canvas { display: block; touch-action: pan-y; }
+.cinema--hall :is(.cinema__glow, .cinema__frame) { visibility: hidden; }
+.cinema__glow { position: absolute; inset: -8%; width: 116%; height: 116%; filter: blur(48px) saturate(1.5); opacity: calc(0.42 + 0.35 * var(--pull)); }
+.cinema__frame { position: relative; width: min(76%, calc((100svh - 4rem) * 0.76 * 16 / 9)); aspect-ratio: 16 / 9; will-change: transform; }
+.cinema:fullscreen .cinema__frame { width: min(80%, calc(100vh * 0.8 * 16 / 9)); }
+.cinema__frame video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.cinema__effects { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cinema__start { position: absolute; padding: 1rem 2.2rem; font-size: 1.2rem; }
+.cinema--hall .cinema__start { bottom: 8.5rem; }
+.cinema__bar {
+  position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.9rem var(--gutter) 1.1rem;
+  background: rgb(18 8 24 / 0.86); transition: opacity 0.3s, transform 0.3s;
+}
+.cinema--idle .cinema__bar:not(:focus-within) { opacity: 0; transform: translateY(1rem); }
+.cinema__bar button { padding: 0.35rem 0; border: 0; background: none; font-weight: 600; }
+.cinema__bar button:hover { color: var(--saffron); }
+.cinema__bar label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+.cinema__bar select { padding: 0.35rem 0.5rem; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--cream); font: inherit; }
+.cinema__time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: auto; }
+.timeline { position: relative; width: 100%; }
+.timeline input { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--saffron); cursor: pointer; }
+.timeline__scenes { position: relative; height: 5px; margin-bottom: 0.35rem; }
+.timeline__scenes i { position: absolute; height: 100%; border-radius: 3px; background: var(--muted); }
+.timeline__scenes .is-flood { background: var(--teal); }
+.timeline__scenes .is-battle { background: #ff5673; }
+.timeline__scenes .is-fire { background: var(--saffron); }
+.marker { display: grid; gap: 1rem; padding: 0 var(--gutter); }
+
+.dive { position: relative; display: grid; align-items: end; min-height: 34rem; overflow: hidden; background: #07040a; }
+.dive img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dive > div { position: relative; display: grid; gap: 1.25rem; justify-items: start; padding: 7rem var(--gutter) clamp(2.5rem, 5vw, 4rem); background: linear-gradient(transparent, rgb(7 4 10 / 0.88) 55%); }
 
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; padding: 2rem var(--gutter); color: var(--muted); border-top: 24px solid; border-image: var(--ikat) 48 0 0 0 round; }
 .footer__mock { color: var(--saffron); }
 
 @media (max-width: 62rem) {
   .booking { grid-template-columns: minmax(0, 1fr); }
-  .hall { height: 44svh; }
+  .hall__canvas { position: relative; height: 54svh; }
+  .hall__bar { position: static; padding: 1rem 1.25rem; background: none; }
 }
 @media (max-width: 52rem) {
   .section--split, .movie { grid-template-columns: minmax(0, 1fr); }
@@ -242,6 +282,9 @@ textarea { resize: vertical; }
   .menu--open a:not(.button), .menu--open button { font-size: 1.25rem; }
   .hero__text { right: var(--gutter); left: var(--gutter); bottom: 2rem; }
   .stage__caption { display: none; }
+  .cinema { height: 74svh; }
+  .cinema__frame { width: 100%; }
+  .cinema__bar { gap: 0.4rem 1rem; font-size: 0.9375rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
