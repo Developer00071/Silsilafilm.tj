@@ -14,11 +14,13 @@ namespace Application.Services;
 public class AiService(
     IAiClient aiClient,
     IAiRequestRepository requestRepository,
-    IMovieService movieService) : IAiService
+    IMovieService movieService,
+    IMovieImportService importService) : IAiService
 {
     private readonly IAiClient _aiClient = aiClient;
     private readonly IAiRequestRepository _requestRepository = requestRepository;
     private readonly IMovieService _movieService = movieService;
+    private readonly IMovieImportService _importService = importService;
 
     private const int DailyLimit = 20;
     private const int MaxPromptLength = 500;
@@ -234,7 +236,7 @@ public class AiService(
 
             foreach (var result in aiResults)
             {
-                result.Movie = await FindInCatalogAsync(
+                result.Movie = await _importService.FindOrImportAsync(
                     result.Title,
                     result.Year,
                     cancellationToken);
@@ -288,34 +290,6 @@ public class AiService(
             .DistinctBy(movie => movie.Id)
             .Take(AiMovieLimit)
             .ToList();
-    }
-
-    /// <summary>
-    /// AI returns an English title, while Title in the catalog is Russian.
-    /// The catalog search checks both Title and OriginalTitle.
-    /// </summary>
-    private async Task<MovieCardDto?> FindInCatalogAsync(
-        string title,
-        int? year,
-        CancellationToken cancellationToken)
-    {
-        var response = await _movieService.GetAllAsync(
-            new MovieFilter
-            {
-                Search = title,
-                PageNumber = 1,
-                PageSize = MoviePageSize
-            },
-            cancellationToken);
-
-        // Release years may differ by one between countries.
-        return response.Data?
-            .Where(movie =>
-                !year.HasValue ||
-                !movie.ReleaseYear.HasValue ||
-                Math.Abs(movie.ReleaseYear.Value - year.Value) <= 1)
-            .OrderBy(movie => Math.Abs((movie.ReleaseYear ?? 0) - (year ?? 0)))
-            .FirstOrDefault();
     }
 
     private async Task<T> ExecuteAndLogAsync<T>(
