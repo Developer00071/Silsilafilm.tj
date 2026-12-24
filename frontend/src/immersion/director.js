@@ -1,4 +1,5 @@
 import { createDetector } from './detector.js'
+import { createHallSound } from './hallSound.js'
 
 export const NAMES = ['storm', 'flood', 'battle', 'fire']
 
@@ -21,7 +22,7 @@ export function closeAudio(video) {
 export function createDirector({ video, canRead, getState, onEffect }) {
   const detect = canRead ? createDetector(video) : () => null
   const weights = { storm: 0, flood: 0, battle: 0, fire: 0 }
-  const state = { weights, strongest: 0, bass: 0, flash: 0, quake: 0, isHit: false, isPlaying: false, calm: false }
+  const state = { weights, strongest: 0, bass: 0, flash: 0, quake: 0, isHit: false, isBolt: false, isPlaying: false, calm: false }
   let guessed = null
   let shown = null
   let average = 0
@@ -39,8 +40,9 @@ export function createDirector({ video, canRead, getState, onEffect }) {
     const analyser = context.createAnalyser()
     analyser.fftSize = 1024
     analyser.smoothingTimeConstant = 0.35
-    context.createMediaElementSource(video).connect(analyser).connect(context.destination)
-    audios.set(video, { context, analyser, data: new Uint8Array(analyser.frequencyBinCount), levels: new Float32Array(analyser.frequencyBinCount) })
+    const source = context.createMediaElementSource(video)
+    source.connect(analyser)
+    audios.set(video, { context, analyser, sound: createHallSound(context, source), data: new Uint8Array(analyser.frequencyBinCount), levels: new Float32Array(analyser.frequencyBinCount) })
   }
 
   function listen() {
@@ -96,7 +98,8 @@ export function createDirector({ video, canRead, getState, onEffect }) {
     }
 
     // Молния мягкая и не чаще раза в 2,8 с: частые вспышки опасны при фотоэпилепсии.
-    if (state.isPlaying && !calm && weights.storm > 0.4 && now > nextBolt) {
+    state.isBolt = state.isPlaying && !calm && weights.storm > 0.4 && now > nextBolt
+    if (state.isBolt) {
       nextBolt = now + 2.8 + Math.random() * 3.5
       state.flash = 0.24 * weights.storm
       state.quake = Math.max(state.quake, 0.3)
@@ -106,5 +109,8 @@ export function createDirector({ video, canRead, getState, onEffect }) {
     return state
   }
 
-  return { startAudio, update }
+  /** Звук зала появляется после startAudio; выключенный звук не озвучиваем. */
+  const getSound = () => audios.get(video)?.sound
+
+  return { startAudio, update, getSound }
 }

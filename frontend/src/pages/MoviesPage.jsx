@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getGenres, getMovies } from '../api/movies.js'
 import { MovieGrid } from '../components/MovieCard.jsx'
+import OpenFilms from '../components/OpenFilms.jsx'
+import { OPEN_ANIME, OPEN_HORROR } from '../lib/openFilms.js'
 import { Empty, Loaded } from '../components/States.jsx'
 import { plural } from '../lib/format.js'
 import { useLoad } from '../lib/useLoad.js'
@@ -82,6 +84,15 @@ export default function MoviesPage() {
           </div>
         )}
       </Loaded>
+
+      {!search && (
+        <>
+          <h2>Аниме онлайн</h2>
+          <OpenFilms films={OPEN_ANIME} />
+          <h2>Ужасы онлайн</h2>
+          <OpenFilms films={OPEN_HORROR} />
+        </>
+      )}
     </section>
   )
 }

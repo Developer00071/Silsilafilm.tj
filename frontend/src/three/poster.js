@@ -13,13 +13,16 @@ function wrap(ctx, text, maxWidth) {
   return lines
 }
 
+/** У свободных фильмов вместо номера текстовый адрес, а узору нужно число. */
+const seedOf = (id) => (Number.isInteger(id) ? id : [...String(id)].reduce((sum, c) => sum + c.charCodeAt(0), 0))
+
 /** Постер-афиша для фильмов, у которых картинки нет или она не загрузилась. */
 export function drawPoster(movie) {
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')
-  drawIkat(ctx, WIDTH, HEIGHT, { seed: movie.id, cell: [200, 133, 400][movie.id % 3] })
+  drawIkat(ctx, WIDTH, HEIGHT, { seed: seedOf(movie.id), cell: [200, 133, 400][seedOf(movie.id) % 3] })
 
   let size = 46
   let lines

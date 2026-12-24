@@ -1,16 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { canReadVideo, videoSrc } from '../api/config.js'
+import { flushSync } from 'react-dom'
+import { canReadSession, videoSrc } from '../api/config.js'
 import { saveProgress } from '../api/library.js'
 import { closeAudio } from '../immersion/director.js'
 import { EFFECTS, clearScenes, getScenes, saveScenes, sceneAt } from '../immersion/scenes.js'
 import { formatClock } from '../lib/format.js'
 import { prefersCalm } from '../lib/motion.js'
+import { loadSubtitles, subtitleAt } from '../lib/subtitles.js'
+import { useIntro } from '../lib/useIntro.js'
+import { describeSound } from '../immersion/hallSound.js'
 
+// Wikimedia иногда отвечает «слишком много запросов», через пару секунд видео открывается.
+const RETRY_MS = 2500
+const RETRIES = 3
 const SAVE_EVERY_MS = 10_000
 const LEVELS = { off: ['Выключено', 0], soft: ['Мягко', 0.55], full: ['Полностью', 1] }
 // Место зрителя в 3D-зале плеера
 const HALL = { rows: 7, seatsPerRow: 10 }
-const MY_SEAT = { row: 5, seat: 5 }
+const SEATS = {
+  middle: ['Середина зала', { row: 5, seat: 5 }],
+  front: ['Первый ряд', { row: 1, seat: 5 }],
+  back: ['Последний ряд', { row: 7, seat: 5 }],
+  left: ['Слева', { row: 4, seat: 1 }],
+  right: ['Справа', { row: 4, seat: 10 }],
+}
+const SUBTITLES_KEY = 'silsila.subtitles'
 const LEVEL_KEY = 'silsila.immersion'
 
 export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
@@ -29,18 +43,39 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [level, setLevel] = useState(() => localStorage.getItem(LEVEL_KEY) ?? (prefersCalm() ? 'soft' : 'full'))
-  // В зале видео рисует WebGL, поэтому нужен доступ к кадрам.
-  const canUseHall = canReadVideo(movie.videoUrl)
-  const [view, setView] = useState(canUseHall ? 'hall' : 'frame')
+  const canRead = canReadSession(movie)
+  const [view, setView] = useState('hall')
   const [choice, setChoice] = useState('auto')
   const [active, setActive] = useState(null)
-  const [scenes, setScenes] = useState(() => getScenes(movie.videoUrl))
+  const sceneKey = movie.sceneKey ?? movie.videoUrl
+  const [scenes, setScenes] = useState(() => getScenes(sceneKey))
+  const [place, setPlace] = useState('middle')
+  const [isSettings, setIsSettings] = useState(false)
+  const [isHd, setIsHd] = useState(false)
+  const [cues, setCues] = useState([])
+  const [hasSubtitles, setHasSubtitles] = useState(() => localStorage.getItem(SUBTITLES_KEY) !== 'off')
+  const intro = useIntro(movie)
+  // Куда вернуться, когда видео загрузится: сохранённое место или кадр до смены качества.
+  const resume = useRef({ at: start, isPlaying: false })
+  const hasStarted = useRef(false)
+  const retries = useRef(0)
+  const retryTimer = useRef(0)
+  // Перед фильмом тот же <video> показывает трейлер: так Safari не требует второго нажатия для звука.
+  const [isTrailer, setIsTrailer] = useState(false)
   const [note, setNote] = useState(null)
 
   const latest = useRef(null)
-  latest.current = { level, choice, scenes, togglePlay, isPlaying }
+  latest.current = { level, choice, scenes, togglePlay, isPlaying, place, isTrailer }
 
   useEffect(() => localStorage.setItem(LEVEL_KEY, level), [level])
+  useEffect(() => localStorage.setItem(SUBTITLES_KEY, hasSubtitles ? 'on' : 'off'), [hasSubtitles])
+  useEffect(() => {
+    if (!movie.subtitles) return
+    const controller = new AbortController()
+    // Без субтитров фильм всё равно можно смотреть.
+    loadSubtitles(movie.subtitles.url, controller.signal).then(setCues, () => {})
+    return () => controller.abort()
+  }, [movie])
 
   useEffect(() => {
     let isGone = false
@@ -48,13 +83,14 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
       video: video.current,
       onEffect: setActive,
       getState() {
-        const { level, choice, scenes } = latest.current
+        const { level, choice, scenes, isTrailer } = latest.current
         const scene = sceneAt(scenes, video.current?.currentTime ?? 0)
         return {
           strength: LEVELS[level][1],
           // Мягкий режим и настройка «меньше движения» убирают дрожь и вспышки.
           calm: level === 'soft' || prefersCalm(),
-          effect: choice !== 'auto' ? choice : scenes.length ? scene?.effect ?? null : undefined,
+          // Без разметки эффекты сами не включаются: угадывание по кадру (undefined) ошибается, его выбирают вручную.
+          effect: isTrailer ? null : choice === 'guess' ? undefined : choice !== 'auto' ? choice : scene?.effect ?? null,
         }
       },
     }
@@ -65,17 +101,18 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
       ])
       if (isGone) return
       engine.current = createHallScene(hall.current, {
-        ...common, ...HALL, movie, calm: prefersCalm(), onSeat() {}, onTap: () => latest.current.togglePlay(),
+        ...common, ...HALL, movie, canRead, calm: prefersCalm(), introCanvas: () => intro.canvas.current, isIntro: () => intro.isRunning.current,
+        onSeat() {}, onTap: () => latest.current.togglePlay(),
       })
       engine.current.setSeats([], [])
-      engine.current.sitAt(MY_SEAT)
-      engine.current.setDark(latest.current.isPlaying)
+      engine.current.sitAt(SEATS[latest.current.place][1])
+      engine.current.setDark(latest.current.isPlaying || intro.isRunning.current)
     }
     async function openFrame() {
       const { createImmersion } = await import('../three/immersionScene.js')
       if (isGone) return
       engine.current = createImmersion({
-        ...common, stage: stage.current, frame: frame.current, glow: glow.current, canRead: canUseHall,
+        ...common, stage: stage.current, frame: frame.current, glow: glow.current, canRead,
       })
     }
     // Без WebGL остаётся обычный плеер.
@@ -89,23 +126,25 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
       engine.current?.destroy()
       engine.current = null
     }
-  }, [movie, view, canUseHall])
+  }, [movie, view, canRead])
 
-  useEffect(() => { engine.current?.setDark?.(isPlaying) }, [isPlaying])
+  useEffect(() => { engine.current?.setDark?.(isPlaying || intro.isIntro) }, [isPlaying, intro.isIntro])
+  useEffect(() => { engine.current?.sitAt?.(SEATS[place][1]) }, [place])
 
   useEffect(() => {
     const element = video.current
     return () => {
+      clearTimeout(retryTimer.current)
       element.pause()
       closeAudio(element)
     }
   }, [])
 
   useEffect(() => {
-    if (movie.isDemo) return
+    if (movie.isDemo || movie.isOpen) return
     const element = video.current
     const save = () => {
-      if (!element.duration || element.currentTime < 1) return
+      if (latest.current.isTrailer || !element.duration || element.currentTime < 1) return
       // Досмотрели: в следующий раз начинаем сначала.
       saveProgress(movie.id, element.ended ? 0 : element.currentTime, element.duration).catch(() => {})
     }
@@ -137,9 +176,46 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
   function togglePlay() {
     const element = video.current
     engine.current?.startAudio()
-    if (element.paused) element.play().catch(() => {})
-    else element.pause()
+    if (intro.isRunning.current) return intro.skip()
+    if (!element.paused) element.pause()
+    else if (!hasStarted.current && element.currentTime < 1) {
+      hasStarted.current = true
+      // Safari разрешает звук, только если play() вызван прямо при нажатии.
+      if (movie.trailer) flushSync(() => setIsTrailer(true))
+      element.play().catch(() => {})
+      if (!movie.trailer) {
+        element.pause()
+        showTitle()
+      }
+    } else {
+      hasStarted.current = true
+      element.play().catch(() => {})
+    }
     wake()
+  }
+  function onError() {
+    if (isTrailer) return endTrailer()
+    if (!movie.videoUrl.startsWith('https:') || retries.current >= RETRIES) return onFail()
+    retries.current += 1
+    resume.current.at = time || resume.current.at
+    retryTimer.current = setTimeout(() => {
+      resume.current.isPlaying = hasStarted.current && !intro.isRunning.current
+      video.current.load()
+    }, RETRY_MS)
+  }
+  const showTitle = () => intro.start(() => video.current.play().catch(() => {}))
+  /** Пока идёт титр, фильм успевает загрузиться. */
+  function endTrailer() {
+    video.current.pause()
+    resume.current = { at: 0, isPlaying: false }
+    setTime(0)
+    setIsTrailer(false)
+    showTitle()
+  }
+  function changeQuality(value) {
+    const element = video.current
+    resume.current = { at: element.currentTime, isPlaying: !element.paused }
+    setIsHd(value)
   }
   const seek = (value) => {
     video.current.currentTime = value
@@ -173,10 +249,10 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
     }
     next.sort((a, b) => a.from - b.from)
     setScenes(next)
-    saveScenes(movie.videoUrl, next)
+    saveScenes(sceneKey, next)
   }
   async function copyMarks() {
-    const text = `'${movie.videoUrl}': ${JSON.stringify(scenes)},`
+    const text = `'${sceneKey}': ${JSON.stringify(scenes)},`
     setNote(await navigator.clipboard.writeText(text).then(
       () => 'Разметка скопирована. Вставьте её в src/immersion/scenes.js.',
       () => text))
@@ -184,48 +260,60 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
 
   return (
     <>
-      <div className={`cinema cinema--${view} ${isPlaying && isIdle ? 'cinema--idle' : ''}`} ref={stage}
+      <div className={`cinema cinema--${view} ${canRead ? '' : 'cinema--window'} ${isPlaying && isIdle && !isSettings ? 'cinema--idle' : ''}`} ref={stage}
         role="group" aria-label={`Плеер: ${movie.title}`} tabIndex={-1} onKeyDown={onKeyDown} onPointerMove={wake}>
         {view === 'hall' && <div className="cinema__hall" ref={hall} aria-hidden="true" />}
         <canvas className="cinema__glow" ref={glow} width="32" height="18" aria-hidden="true" />
         <div className="cinema__frame" ref={frame}>
-          <video ref={video} src={videoSrc(movie.videoUrl)} poster={movie.poster} playsInline preload="auto" onClick={togglePlay}
-            crossOrigin={canReadVideo(movie.videoUrl) ? 'anonymous' : undefined}
-            onError={onFail}
+          <video ref={video} src={videoSrc(isTrailer ? movie.trailer.url : isHd ? movie.hdUrl : movie.videoUrl)} poster={movie.poster} playsInline preload="auto" onClick={togglePlay}
+            crossOrigin={canRead ? 'anonymous' : undefined}
+            onError={onError}
+            onEnded={() => isTrailer && endTrailer()}
             onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)}
             onVolumeChange={(event) => setIsMuted(event.currentTarget.muted)}
             onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
             onLoadedMetadata={(event) => {
               const element = event.currentTarget
               setDuration(element.duration)
-              if (start > 0 && start < element.duration - 5) element.currentTime = start
+              retries.current = 0
+              if (isTrailer) return
+              const { at, isPlaying } = resume.current
+              if (at > 0 && at < element.duration - 5) element.currentTime = at
+              if (isPlaying) element.play().catch(() => {})
             }} />
+          <canvas className="cinema__intro" ref={intro.canvas} hidden={!intro.isIntro} aria-hidden="true" />
         </div>
 
-        {!isPlaying && (
+        {hasSubtitles && isPlaying && !isTrailer && !intro.isIntro && subtitleAt(cues, time) && <p className="cinema__caption">{subtitleAt(cues, time)}</p>}
+        {isTrailer && <p className="cinema__label">Трейлер: {movie.trailer.title}</p>}
+        {isTrailer && <button className="cinema__skip button button--quiet" onClick={endTrailer}>Пропустить трейлер</button>}
+        {intro.isIntro && <button className="cinema__skip button button--quiet" onClick={intro.skip}>Пропустить заставку</button>}
+        {!isPlaying && !intro.isIntro && (
           <button className="cinema__start button" onClick={togglePlay}>{time > 0 ? 'Продолжить' : 'Смотреть'}</button>
         )}
         <p className="hidden" role="status">{active ? `Эффект погружения: ${EFFECTS[active]}` : ''}</p>
 
-        <div className="cinema__bar">
-          <div className="timeline">
-            <div className="timeline__scenes" aria-hidden="true">
-              {duration > 0 && scenes.map((scene) => (
-                <i key={scene.from} className={`is-${scene.effect}`}
-                  style={{ left: `${(scene.from / duration) * 100}%`, width: `${((scene.to - scene.from) / duration) * 100}%` }} />
-              ))}
-            </div>
-            <input type="range" min="0" max={duration || 1} step="0.1" value={time} aria-label="Перемотка"
-              aria-valuetext={formatClock(time)} onChange={(event) => seek(Number(event.target.value))} />
-          </div>
-          <button onClick={togglePlay}>{isPlaying ? 'Пауза' : 'Играть'}</button>
-          <span className="cinema__time">{formatClock(time)} / {formatClock(duration)}</span>
-          <button onClick={() => { video.current.muted = !isMuted }}>{isMuted ? 'Включить звук' : 'Без звука'}</button>
-          {canUseHall && (
-            <label>Вид
-              <select value={view} onChange={(event) => setView(event.target.value)}>
-                <option value="hall">В зале</option>
-                <option value="frame">Крупный план</option>
+        {isSettings && (
+          <div className="cinema__settings">
+          <label>Вид
+            <select value={view} onChange={(event) => setView(event.target.value)}>
+              <option value="hall">В зале</option>
+              <option value="frame">Крупный план</option>
+            </select>
+          </label>
+          {cues.length > 0 && (
+            <label>Субтитры
+              <select value={hasSubtitles ? 'on' : 'off'} onChange={(event) => setHasSubtitles(event.target.value === 'on')}>
+                <option value="on">{movie.subtitles.label}</option>
+                <option value="off">Выключены</option>
+              </select>
+            </label>
+          )}
+          {movie.hdUrl && !isTrailer && (
+            <label>Качество
+              <select value={isHd ? 'hd' : 'sd'} onChange={(event) => changeQuality(event.target.value === 'hd')}>
+                <option value="sd">Обычное</option>
+                <option value="hd">Full HD</option>
               </select>
             </label>
           )}
@@ -237,9 +325,34 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
           <label>Сцена
             <select value={choice} onChange={(event) => setChoice(event.target.value)} disabled={level === 'off'}>
               <option value="auto">{active && choice === 'auto' ? `Авто: ${EFFECTS[active].toLowerCase()}` : 'Авто'}</option>
+              <option value="guess">Угадывать по кадру</option>
               {Object.entries(EFFECTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
+          </div>
+        )}
+        <div className="cinema__bar">
+          <div className="timeline">
+            <div className="timeline__scenes" aria-hidden="true">
+              {duration > 0 && !isTrailer && scenes.map((scene) => (
+                <i key={scene.from} className={`is-${scene.effect}`}
+                  style={{ left: `${(scene.from / duration) * 100}%`, width: `${((scene.to - scene.from) / duration) * 100}%` }} />
+              ))}
+            </div>
+            <input type="range" min="0" max={duration || 1} step="0.1" value={time} aria-label="Перемотка"
+              aria-valuetext={formatClock(time)} onChange={(event) => seek(Number(event.target.value))} />
+          </div>
+          <button onClick={togglePlay}>{isPlaying ? 'Пауза' : 'Играть'}</button>
+          <span className="cinema__time">{formatClock(time)} / {formatClock(duration)}</span>
+          <button onClick={() => { video.current.muted = !isMuted }}>{isMuted ? 'Включить звук' : 'Без звука'}</button>
+          {view === 'hall' && (
+            <label title={canRead ? describeSound(SEATS[place][1], HALL) : undefined}>Место
+              <select value={place} onChange={(event) => setPlace(event.target.value)}>
+                {Object.entries(SEATS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          <button aria-expanded={isSettings} onClick={() => setIsSettings(!isSettings)}>Настройки</button>
           <button onClick={toggleFull}>{isFull ? 'Свернуть' : 'На весь экран'}</button>
         </div>
       </div>
@@ -260,7 +373,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
           <div className="actions">
             <button className="button" onClick={copyMarks} disabled={!scenes.length}>Скопировать разметку</button>
             <button className="button button--quiet"
-              onClick={() => { clearScenes(movie.videoUrl); setScenes(getScenes(movie.videoUrl)) }}>Отменить мои правки</button>
+              onClick={() => { clearScenes(sceneKey); setScenes(getScenes(sceneKey)) }}>Отменить мои правки</button>
           </div>
           {note && <p role="status">{note}</p>}
         </section>

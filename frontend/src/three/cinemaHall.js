@@ -178,7 +178,7 @@ function frameGeometry() {
 const glowVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
 // Свет бра на стене: два конуса, вверх и вниз.
 const sconceFragment = /* glsl */ `
-  uniform float uHouse; varying vec2 vUv;
+  uniform float uHouse; uniform vec3 uWarm; varying vec2 vUv;
   float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
     vec2 p = (vUv - 0.5) * vec2(2.4, 5.0);
@@ -189,17 +189,17 @@ const sconceFragment = /* glsl */ `
     light += 0.10 * exp(-length(p * vec2(1.2, 0.75)) * 1.7);
     light *= smoothstep(0.5, 0.36, abs(vUv.y - 0.5)) * smoothstep(0.5, 0.4, abs(vUv.x - 0.5));
     light *= 0.93 + 0.14 * grain(floor(vUv * vec2(180.0, 380.0)));
-    gl_FragColor = vec4(vec3(1.0, 0.77, 0.52) * light * uHouse, 1.0);
+    gl_FragColor = vec4(uWarm * vec3(1.0, 0.77, 0.52) * light * uHouse, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`
 // Пятна от потолочных светильников на стене у экрана.
 const scallopFragment = /* glsl */ `
-  uniform float uHouse; varying vec2 vUv;
+  uniform float uHouse; uniform vec3 uWarm; varying vec2 vUv;
   void main() {
     vec2 p = vec2((vUv.x - 0.5) * 2.0, 1.0 - vUv.y);
     float light = smoothstep(0.1 + p.y * 0.9, 0.0, abs(p.x)) * exp(-p.y * 2.7) * smoothstep(0.0, 0.03, p.y) * smoothstep(1.0, 0.6, p.y);
-    gl_FragColor = vec4(vec3(1.0, 0.8, 0.58) * light * 0.34 * uHouse, 1.0);
+    gl_FragColor = vec4(uWarm * vec3(1.0, 0.8, 0.58) * light * 0.34 * uHouse, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`
@@ -230,6 +230,8 @@ export function createHall(renderer, { rows, seatsPerRow }) {
   const middle = (back + front) / 2
 
   const house = { value: 1 }
+  // Оттенок ламп: его задаёт жанр фильма.
+  const warm = { value: new THREE.Color('#fff') }
   const box = keep(new THREE.BoxGeometry(1, 1, 1))
   const plane = keep(new THREE.PlaneGeometry(1, 1))
   const add = (geometry, material, position, scale, rotationY = 0) => {
@@ -275,7 +277,7 @@ export function createHall(renderer, { rows, seatsPerRow }) {
   const bronze = keep(new THREE.MeshStandardMaterial({ color: '#8d6844', metalness: 0.9, roughness: 0.34, envMapIntensity: 0.8 }))
   const darkMetal = keep(new THREE.MeshStandardMaterial({ color: '#1b1513', metalness: 0.8, roughness: 0.4 }))
   const lampMaterial = keep(new THREE.MeshBasicMaterial({ color: '#ffe2b8' }))
-  const additive = { uniforms: { uHouse: house }, vertexShader: glowVertex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
+  const additive = { uniforms: { uHouse: house, uWarm: warm }, vertexShader: glowVertex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
   const sconceMaterial = keep(new THREE.ShaderMaterial({ ...additive, fragmentShader: sconceFragment }))
   const scallopMaterial = keep(new THREE.ShaderMaterial({ ...additive, fragmentShader: scallopFragment }))
   const cylinder = keep(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 24))
@@ -319,6 +321,21 @@ export function createHall(renderer, { rows, seatsPerRow }) {
   // Экран
   add(box, darkMetal, [0, SCREEN.y, SCREEN.z - 0.08], [SCREEN.width + 0.22, SCREEN.height + 0.22, 0.1])
   const screenMaterial = keep(new THREE.MeshBasicMaterial({ color: '#cfc6ba', toneMapped: false }))
+  // Старые фильмы почти квадратные, новые очень широкие: вписываем кадр, вокруг оставляем чёрное.
+  const screenFit = new THREE.Vector2(1, 1)
+  screenMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uFit = { value: screenFit }
+    shader.fragmentShader = `uniform vec2 uFit;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+      vec2 fitUv = (vMapUv - 0.5) * uFit + 0.5;
+      ${THREE.ShaderChunk.map_fragment.replace('vMapUv', 'fitUv')}
+      diffuseColor.rgb *= step(abs(fitUv.x - 0.5), 0.5) * step(abs(fitUv.y - 0.5), 0.5);
+      #endif`)
+  }
+  const fitScreen = (aspect) => {
+    const ratio = SCREEN.width / SCREEN.height / aspect
+    screenFit.set(Math.max(1, ratio), Math.max(1, 1 / ratio))
+  }
   add(plane, screenMaterial, [0, SCREEN.y, SCREEN.z], [SCREEN.width, SCREEN.height, 1])
 
   // Кресла
@@ -380,13 +397,18 @@ export function createHall(renderer, { rows, seatsPerRow }) {
     key.intensity = 130 * k
     sides.forEach((light) => { light.intensity = 9 * (0.05 + 0.95 * k) })
     scene.environmentIntensity = 0.05 + 0.5 * value
-    lampMaterial.color.set('#ffe2b8').multiplyScalar(0.25 + 0.75 * value)
-    edgeMaterial.color.set('#d7b48a').multiplyScalar(0.3 + 0.5 * value)
+    lampMaterial.color.set('#ffe2b8').multiply(warm.value).multiplyScalar(0.25 + 0.75 * value)
+    edgeMaterial.color.set('#d7b48a').multiply(warm.value).multiplyScalar(0.3 + 0.5 * value)
   }
   setHouse(1)
+  function setTint(color) {
+    warm.value.set(color)
+    for (const [light, base] of [[hemisphere, '#ffe0c0'], [key, '#ffdcb4'], ...sides.map((side) => [side, '#ffc48c'])]) light.color.set(base).multiply(warm.value)
+    setHouse(1)
+  }
 
   return {
-    scene, seatPosition, screenLight, screenMaterial, setHouse, size: { width, height, length, front, back }, screen: SCREEN,
+    scene, seatPosition, screenLight, screenMaterial, fitScreen, setHouse, setTint, rise: RISE / ROW, size: { width, height, length, front, back }, screen: SCREEN,
     pickable: cushions,
     seatAt: (index) => ({ row: Math.floor(index / seatsPerRow) + 1, seat: (index % seatsPerRow) + 1 }),
     eyeAt: (row, seat) => seatPosition(row, seat).add(new THREE.Vector3(0, 1.36, 0.02)),

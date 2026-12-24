@@ -189,6 +189,8 @@ textarea { resize: vertical; }
 .booking__side { display: grid; gap: 1.5rem; align-content: start; padding: 1.5rem; }
 .hall { position: relative; background: #060405; overflow: hidden; }
 .hall > video { display: none; }
+.hall--window { isolation: isolate; }
+.hall--window > video { display: block; z-index: -1; object-fit: contain; background: #000; pointer-events: none; }
 .hall__canvas { position: absolute; inset: 0; }
 .hall__canvas canvas { display: block; touch-action: pan-y; }
 .hall__bar { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 1rem; padding: 3rem 1.25rem 1.25rem; background: linear-gradient(transparent, rgb(6 4 5 / 0.85) 60%); pointer-events: none; }
@@ -224,6 +226,31 @@ textarea { resize: vertical; }
 .ticket__place { display: grid; align-content: center; gap: 0.75rem; padding: 1.2rem 1.4rem; border-left: 2px dashed #b99a9f; text-align: center; }
 .ticket__place dd { font: 800 1.9rem/1 var(--display); color: #b30f33; }
 
+/* 3D-билет */
+.ticket-stage { display: grid; justify-items: center; gap: 1rem; padding-bottom: 1rem; text-align: center; }
+.ticket-stage__canvas { width: 100%; height: clamp(17rem, 52svh, 30rem); }
+.ticket-stage__canvas canvas { display: block; }
+.ticket__show { justify-self: start; padding: 0; border: 0; background: none; color: #b30f33; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+
+/* Цепь фильмов */
+.chain { position: relative; height: calc(100svh - 4rem); min-height: 36rem; overflow: hidden; }
+.chain__canvas { position: absolute; inset: 0 24rem 0 0; }
+.chain__canvas canvas { display: block; touch-action: pan-y; }
+.chain__panel { position: absolute; inset: 0 0 0 auto; width: 24rem; display: grid; gap: 1.1rem; align-content: start; padding: 2rem 1.75rem; overflow-y: auto; background: var(--raised); }
+.chain__panel h1 { font-size: 1.6rem; }
+.chain__panel h2 { font-size: 1.25rem; margin-bottom: 0.4rem; color: var(--saffron); }
+.chain__panel ul { display: grid; gap: 0.6rem; }
+.chain__panel li button { width: 100%; padding: 0.75rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--ground); color: var(--muted); text-align: left; }
+.chain__panel li button:hover { border-color: var(--saffron); }
+.chain__panel li b { display: block; color: var(--cream); }
+
+/* Кадры аниме */
+.frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1.75rem 1.5rem; perspective: 1200px; }
+.frames a { display: grid; gap: 0.75rem; color: var(--cream); text-decoration: none; }
+.frames__picture { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: var(--ikat) center / 160px, var(--raised); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out; }
+.frames__picture img { width: 100%; height: 100%; object-fit: cover; }
+.frames__play { position: absolute; left: 0.75rem; bottom: 0.75rem; padding: 0.35rem 0.8rem; border-radius: var(--radius); background: var(--saffron); color: #2a1100; font-weight: 700; font-size: 0.9375rem; }
+
 /* Плеер с погружением. --pull: 0 - обычный кадр, 1 - зритель внутри сцены */
 .watch { display: grid; gap: 1.5rem; padding-bottom: 4rem; }
 .watch__head { display: grid; gap: 0.5rem; padding: 0 var(--gutter); }
@@ -238,8 +265,17 @@ textarea { resize: vertical; }
 .cinema__frame { position: relative; width: min(76%, calc((100svh - 4rem) * 0.76 * 16 / 9)); aspect-ratio: 16 / 9; will-change: transform; }
 .cinema:fullscreen .cinema__frame { width: min(80%, calc(100vh * 0.8 * 16 / 9)); }
 .cinema__frame video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+/* Safari: настоящее видео лежит под прозрачным экраном зала, см. three/filmWindow.js */
+.cinema--window.cinema--hall { isolation: isolate; }
+.cinema--window.cinema--hall .cinema__frame { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; transform: none !important; will-change: auto; pointer-events: none; }
 .cinema__effects { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cinema__start { position: absolute; padding: 1rem 2.2rem; font-size: 1.2rem; }
+.cinema__intro { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #07040a; }
+.cinema__intro[hidden] { display: none; }
+.cinema__skip { position: absolute; z-index: 1; top: 1.25rem; right: 1.25rem; padding: 0.55rem 1rem; }
+.cinema__label { position: absolute; z-index: 1; top: 1.25rem; left: 1.25rem; max-width: 45%; padding: 0.55rem 1rem; border-radius: var(--radius); background: rgb(7 4 10 / 0.78); font-weight: 500; }
+.cinema__caption { position: absolute; bottom: 7rem; left: 50%; width: max-content; max-width: min(88%, 46rem); padding: 0.35rem 0.9rem; transform: translateX(-50%); border-radius: var(--radius); background: rgb(7 4 10 / 0.78); font-size: clamp(1.05rem, 2vw, 1.5rem); line-height: 1.35; font-weight: 500; text-align: center; white-space: pre-line; pointer-events: none; transition: bottom 0.3s; }
+.cinema--idle .cinema__caption { bottom: 2.5rem; }
 .cinema--hall .cinema__start { bottom: 8.5rem; }
 .cinema__bar {
   position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.9rem var(--gutter) 1.1rem;
@@ -248,8 +284,10 @@ textarea { resize: vertical; }
 .cinema--idle .cinema__bar:not(:focus-within) { opacity: 0; transform: translateY(1rem); }
 .cinema__bar button { padding: 0.35rem 0; border: 0; background: none; font-weight: 600; }
 .cinema__bar button:hover { color: var(--saffron); }
-.cinema__bar label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
-.cinema__bar select { padding: 0.35rem 0.5rem; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--cream); font: inherit; }
+:is(.cinema__bar, .cinema__settings) label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+:is(.cinema__bar, .cinema__settings) select { padding: 0.35rem 0.5rem; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--cream); font: inherit; }
+.cinema__settings { position: absolute; z-index: 2; right: var(--gutter); bottom: 7.5rem; display: grid; gap: 0.75rem; padding: 1.1rem 1.25rem; border-radius: var(--radius); background: #120818; }
+.cinema__settings label { justify-content: space-between; }
 .cinema__time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: auto; }
 .timeline { position: relative; width: 100%; }
 .timeline input { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--saffron); cursor: pointer; }
@@ -272,14 +310,22 @@ textarea { resize: vertical; }
   .hall__canvas { position: relative; height: 54svh; }
   .hall__bar { position: static; padding: 1rem 1.25rem; background: none; }
 }
-@media (max-width: 52rem) {
-  .section--split, .movie { grid-template-columns: minmax(0, 1fr); }
-  .movie__poster { max-width: 14rem; }
-  .filters { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 70rem) {
   .menu-button { display: block; }
   .menu { display: none; }
   .menu--open { display: grid; position: absolute; inset: 100% 0 auto; gap: 0.5rem; padding: 1rem var(--gutter) 1.75rem; justify-items: start; background: var(--ground); border-bottom: 1px solid var(--line); }
   .menu--open a:not(.button), .menu--open button { font-size: 1.25rem; }
+}
+@media (max-width: 52rem) {
+  .chain { height: auto; min-height: 0; }
+  .chain__canvas { position: relative; inset: auto; height: 56svh; }
+  .chain__panel { position: static; width: auto; }
+  .cinema__caption { bottom: 12rem; }
+  .cinema__settings { bottom: 12rem; }
+  .cinema--hall .cinema__start { bottom: 13rem; }
+  .section--split, .movie { grid-template-columns: minmax(0, 1fr); }
+  .movie__poster { max-width: 14rem; }
+  .filters { grid-template-columns: minmax(0, 1fr); }
   .hero__text { right: var(--gutter); left: var(--gutter); bottom: 2rem; }
   .stage__caption { display: none; }
   .cinema { height: 74svh; }

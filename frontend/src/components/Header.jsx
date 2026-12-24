@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 
 const LINKS = [
   ['/movies', 'Фильмы'],
+  ['/chain', 'Цепь фильмов'],
   ['/ai', 'Поиск по фото'],
   ['/tickets', 'Мои билеты'],
   ['/favorites', 'Избранное'],

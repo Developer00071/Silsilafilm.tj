@@ -19,9 +19,9 @@ export default function ShowtimePage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   // Выбор не теряется, пока человек входит в аккаунт.
-  const carried = useLocation().state?.chosen ?? []
+  const { chosen: carried = [], visit } = useLocation().state ?? {}
   const [chosen, setChosen] = useState(carried)
-  const [seatedAt, setSeatedAt] = useState(carried.at(-1) ?? null)
+  const [seatedAt, setSeatedAt] = useState(visit ?? carried.at(-1) ?? null)
   const [error, setError] = useState(null)
   const [isBusy, setIsBusy] = useState(false)
 
@@ -72,13 +72,14 @@ export default function ShowtimePage() {
           <Loaded state={seats}>
             {(hall) => (
               <>
-                <HallStage hall={hall} movie={movie} chosen={chosen} seatedAt={seatedAt} onToggle={toggle}
+                <HallStage hall={hall} movie={movie} autoStart={Boolean(visit)} chosen={chosen} seatedAt={seatedAt} onToggle={toggle}
                   onStandUp={() => setSeatedAt(null)} />
                 <div className="booking__side">
                   <header className="booking__head">
                     <h1>{showtime.movieTitle}</h1>
                     <p>{formatDateTime(showtime.startsAt)}, {showtime.hallName}. <Link to={`/movies/${movie.id}`}>О фильме</Link></p>
                   </header>
+                  {visit && <p className="notice">Вы вошли по билету: ряд {visit.row}, место {visit.seat}. Сеанс начнётся сам. Если нет, нажмите «Начать сеанс».</p>}
                   <SeatMap hall={hall} chosen={chosen} onToggle={toggle} />
                   <div className="booking__total">
                     <p>

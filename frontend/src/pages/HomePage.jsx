@@ -5,6 +5,8 @@ import { getShowtimes } from '../api/tickets.js'
 import HeroStage from '../components/HeroStage.jsx'
 import MediaSearch from '../components/MediaSearch.jsx'
 import { MovieGrid } from '../components/MovieCard.jsx'
+import OpenFilms from '../components/OpenFilms.jsx'
+import { OPEN_ANIME, OPEN_HORROR } from '../lib/openFilms.js'
 import Showtimes from '../components/Showtimes.jsx'
 import { Empty, Loaded } from '../components/States.jsx'
 import { formatDay } from '../lib/format.js'
@@ -39,6 +41,16 @@ export default function HomePage() {
         <Loaded state={movies} empty={<Empty>В каталоге пока нет фильмов.</Empty>}>
           {(data) => <MovieGrid movies={data} />}
         </Loaded>
+      </section>
+
+      <section className="section">
+        <header className="section__head"><h2>Аниме онлайн</h2><Link to="/chain">Цепь фильмов в 3D</Link></header>
+        <OpenFilms films={OPEN_ANIME} />
+      </section>
+
+      <section className="section">
+        <header className="section__head"><h2>Ужасы онлайн</h2></header>
+        <OpenFilms films={OPEN_HORROR} />
       </section>
 
       <section className="dive">

@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { SEAT_COLORS, createHall } from './cinemaHall.js'
 import { createHallEffects } from './hallEffects.js'
+import { createHallMood } from './hallMood.js'
 import { createDirector } from '../immersion/director.js'
+import { createFilmWindow } from './filmWindow.js'
 import { drawPoster } from './poster.js'
 
 const seatKey = (row, seat) => `${row}-${seat}`
@@ -24,10 +26,11 @@ function posterScreen(movie) {
 /**
  * Выбор места: камера смотрит на зал от экрана, пролетает к креслу, садится, и можно осмотреться.
  * video - элемент с роликом, который пойдёт на экране, когда погаснет свет.
- * getState и onEffect - см. createDirector. Кадры видео должны быть доступны для чтения.
+ * introCanvas и isIntro - титр перед фильмом, см. immersion/intro.js.
+ * getState и onEffect - см. createDirector. canRead: false - кадры читать нельзя, см. filmWindow.js.
  */
-export function createHallScene(container, { rows, seatsPerRow, movie, video, calm, getState, onEffect, onSeat, onHover = () => {}, onTap }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+export function createHallScene(container, { rows, seatsPerRow, movie, video, canRead = true, calm, getState, onEffect, introCanvas, isIntro, onSeat, onHover = () => {}, onTap }) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !canRead, powerPreference: 'high-performance' })
   container.append(renderer.domElement)
   const hall = createHall(renderer, { rows, seatsPerRow })
   const { screen } = hall
@@ -35,13 +38,17 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
   const canvas = renderer.domElement
 
   const poster = posterScreen(movie)
-  const film = new THREE.VideoTexture(video)
+  const film = canRead ? new THREE.VideoTexture(video) : new THREE.Texture()
+  const filmWindow = canRead ? null : createFilmWindow(hall, video)
   film.colorSpace = THREE.SRGBColorSpace
   hall.screenMaterial.map = poster
   hall.screenMaterial.color.set('#ffffff')
 
+  let introMap = null
+  const mood = createHallMood(hall, movie.genres)
+
   const effects = createHallEffects(hall, film)
-  const director = createDirector({ video, canRead: true, getState, onEffect })
+  const director = createDirector({ video, canRead, getState, onEffect })
   // Точка перед экраном, куда зрителя затягивает в сильной сцене.
   const inside = new THREE.Vector3(0, screen.y - 0.15, screen.z + 6)
   let pull = 0
@@ -124,6 +131,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
   let isDark = false
   let houseLight = 1
   const setDark = (value) => { isDark = value }
+  const lookingAt = new THREE.Vector3()
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container
@@ -243,39 +251,61 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
     }
 
     pull += ((seated && !state.calm ? Math.min(1, state.strongest * 1.15) : 0) - pull) * (1 - Math.exp(-delta * 1.1))
-    const showsFilm = isDark && video.readyState >= 2
+    const showsIntro = isIntro()
+    // На паузе остаётся кадр фильма.
+    const showsFilm = (isDark || video.currentTime > 1) && !showsIntro && video.readyState >= 2
     if (!flight) camera.position.lerp(inside, pull * 0.74)
-    const push = effects.update(state, delta, camera, container.clientHeight, showsFilm)
+    const push = effects.update(state, delta, camera, container.clientHeight, showsFilm && canRead)
     if (seated) {
       camera.position.x += push.x
       camera.position.y += push.y
       camera.rotateZ(push.roll)
     }
 
+    const sound = director.getSound()
+    if (sound) {
+      if (seated) sound.place(camera.position, camera.getWorldDirection(lookingAt), (seated.row - 1) / Math.max(1, rows - 1))
+      else sound.place(null)
+      if (!video.muted && state.isBolt) sound.boom('thunder')
+      if (!video.muted && state.isHit) sound.boom('blast')
+    }
+
     houseLight += ((isDark ? 0 : 1) - houseLight) * (1 - Math.exp(-delta * 1.6))
     hall.setHouse(houseLight)
-    const map = showsFilm ? film : poster
+    if (showsIntro) {
+      introMap ??= Object.assign(new THREE.CanvasTexture(introCanvas()), { colorSpace: THREE.SRGBColorSpace })
+      introMap.needsUpdate = true
+    }
+    hall.fitScreen(showsFilm && !showsIntro && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9)
+    const map = showsIntro ? introMap : showsFilm && canRead ? film : poster
     if (hall.screenMaterial.map !== map) {
       hall.screenMaterial.map = map
       hall.screenMaterial.needsUpdate = true
     }
     if (ms > nextProbe) {
       nextProbe = ms + 120
-      readScreen(showsFilm ? video : poster.image)
+      if (showsFilm && !canRead) goal.set('#8a90a6')
+      else readScreen(showsIntro ? introCanvas() : showsFilm ? video : poster.image)
     }
     tint.lerp(goal, 1 - Math.exp(-delta * 6))
     hall.screenLight.color.copy(tint)
+    mood.update(delta, houseLight, container.clientHeight * renderer.getPixelRatio(), calm)
     hall.screenLight.intensity = 26 + 130 * (1 - houseLight)
+    filmWindow?.update(showsFilm, camera, container)
     renderer.render(hall.scene, camera)
   })
 
   return {
     setSeats, sitAt, setDark, startAudio: director.startAudio,
     destroy() {
+      director.getSound()?.place(null)
       renderer.setAnimationLoop(null)
       observer.disconnect()
       film.dispose()
+      filmWindow?.dispose()
       poster.dispose()
+      introMap?.dispose()
+      mood.dispose()
       effects.dispose()
       hall.dispose()
       renderer.dispose()

@@ -299,6 +299,7 @@ export function createImmersion({ stage, frame, video, glow, canRead, getState, 
 
   return {
     startAudio: director.startAudio,
+    tick: director.tick,
     destroy() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
