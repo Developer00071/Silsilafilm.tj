@@ -27,9 +27,10 @@ function posterScreen(movie) {
  * Выбор места: камера смотрит на зал от экрана, пролетает к креслу, садится, и можно осмотреться.
  * video - элемент с роликом, который пойдёт на экране, когда погаснет свет.
  * introCanvas и isIntro - титр перед фильмом, см. immersion/intro.js.
+ * trailerFrame - блок с плеером YouTube. Он заменяет video: такой трейлер нельзя рисовать в WebGL.
  * getState и onEffect - см. createDirector. canRead: false - кадры читать нельзя, см. filmWindow.js.
  */
-export function createHallScene(container, { rows, seatsPerRow, movie, video, canRead = true, calm, getState, onEffect, introCanvas, isIntro, onSeat, onHover = () => {}, onTap }) {
+export function createHallScene(container, { rows, seatsPerRow, movie, video, trailerFrame = null, canRead = true, calm, getState, onEffect, introCanvas, isIntro, onSeat, onHover = () => {}, onTap }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !canRead, powerPreference: 'high-performance' })
   container.append(renderer.domElement)
   const hall = createHall(renderer, { rows, seatsPerRow })
@@ -39,7 +40,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
 
   const poster = posterScreen(movie)
   const film = canRead ? new THREE.VideoTexture(video) : new THREE.Texture()
-  const filmWindow = canRead ? null : createFilmWindow(hall, video)
+  const filmWindow = canRead ? null : createFilmWindow(hall, trailerFrame ?? video)
   film.colorSpace = THREE.SRGBColorSpace
   hall.screenMaterial.map = poster
   hall.screenMaterial.color.set('#ffffff')
@@ -253,7 +254,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
     pull += ((seated && !state.calm ? Math.min(1, state.strongest * 1.15) : 0) - pull) * (1 - Math.exp(-delta * 1.1))
     const showsIntro = isIntro()
     // На паузе остаётся кадр фильма.
-    const showsFilm = (isDark || video.currentTime > 1) && !showsIntro && video.readyState >= 2
+    const showsFilm = trailerFrame ? isDark : (isDark || video.currentTime > 1) && !showsIntro && video.readyState >= 2
     if (!flight) camera.position.lerp(inside, pull * 0.74)
     const push = effects.update(state, delta, camera, container.clientHeight, showsFilm && canRead)
     if (seated) {
@@ -276,7 +277,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
       introMap ??= Object.assign(new THREE.CanvasTexture(introCanvas()), { colorSpace: THREE.SRGBColorSpace })
       introMap.needsUpdate = true
     }
-    hall.fitScreen(showsFilm && !showsIntro && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9)
+    hall.fitScreen(showsFilm && !trailerFrame && !showsIntro && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9)
     const map = showsIntro ? introMap : showsFilm && canRead ? film : poster
     if (hall.screenMaterial.map !== map) {
       hall.screenMaterial.map = map

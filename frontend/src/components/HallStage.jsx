@@ -6,6 +6,7 @@ import { describeSound } from '../immersion/hallSound.js'
 import { getScenes, sceneAt } from '../immersion/scenes.js'
 import { prefersCalm } from '../lib/motion.js'
 import { hasOpenCopy, withOpenCopy } from '../lib/openFilms.js'
+import { youtubePlayerUrl } from '../lib/trailer.js'
 import { useIntro } from '../lib/useIntro.js'
 
 const TEST_REEL = '/demo/immersion.mp4'
@@ -20,7 +21,10 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
   const movie = useMemo(() => withOpenCopy(film, USE_MOCKS), [film])
   // Нет файла на сервере - берём свободную копию, нет и её - проверочный ролик.
   const spare = hasOpenCopy(film) && withOpenCopy(film, true).videoUrl
-  const canRead = !movie.videoUrl || canReadSession(movie)
+  // Сам фильм показывать нельзя (идёт только в кино) - на экране зала его трейлер с YouTube.
+  const youtube = movie.videoUrl ? null : youtubePlayerUrl(movie.trailerUrl)
+  const trailerFrame = useRef(null)
+  const canRead = !youtube && (!movie.videoUrl || canReadSession(movie))
   const intro = useIntro(movie)
   const hasStarted = useRef(false)
   const [isTrailer, setIsTrailer] = useState(false)
@@ -40,12 +44,12 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
       ])
       if (isGone) return
       scene.current = createHallScene(container.current, {
-        rows: hall.rows, seatsPerRow: hall.seatsPerRow, movie, video: video.current, canRead, calm: prefersCalm(),
+        rows: hall.rows, seatsPerRow: hall.seatsPerRow, movie, video: video.current, trailerFrame: trailerFrame.current, canRead, calm: prefersCalm(),
         onSeat: (place) => latest.current.onToggle(place), onHover: setHovered, onEffect: () => {},
         introCanvas: () => intro.canvas.current, isIntro: () => intro.isRunning.current,
         getState() {
           const { isDark, scenes, isTrailer } = latest.current
-          const effect = isTrailer ? null : sceneAt(scenes, video.current.currentTime)?.effect ?? null
+          const effect = isTrailer || youtube ? null : sceneAt(scenes, video.current.currentTime)?.effect ?? null
           return { strength: isDark ? 1 : 0, calm: prefersCalm(), effect }
         },
       })
@@ -73,11 +77,13 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
   }, [seatedAt])
   useEffect(() => {
     scene.current?.setDark(isDark)
+    if (youtube) return
     if (isDark && !intro.isRunning.current) video.current.play().catch(() => {})
     else video.current.pause()
   }, [isDark, src])
 
   function toggleDark() {
+    if (youtube) return setIsDark(!isDark)
     scene.current?.startAudio()
     if (isDark) intro.cancel()
     else if (!hasStarted.current) {
@@ -114,12 +120,18 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
 
   if (failed) return null
   return (
-    <div className={`hall ${canRead ? '' : 'hall--window'}`}>
+    <div className={`hall ${canRead ? '' : 'hall--window'} ${youtube ? 'hall--youtube' : ''}`}>
       <div className="hall__canvas" ref={container} aria-hidden="true" />
       <video ref={video} src={videoSrc(isTrailer ? movie.trailer.url : src)} crossOrigin={canRead ? 'anonymous' : undefined} loop={!isTrailer} playsInline preload="metadata" hidden={canRead}
         onEnded={() => isTrailer && endTrailer()}
         onError={() => isTrailer ? endTrailer() : src !== TEST_REEL && setSrc(spare && src !== spare ? spare : TEST_REEL)} />
+      {youtube && (
+        <div className="hall__trailer" ref={trailerFrame}>
+          {isDark && <iframe src={youtube} title={`Трейлер: ${movie.title}`} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" />}
+        </div>
+      )}
       <canvas ref={intro.canvas} hidden />
+      {isDark && youtube && <p className="cinema__label">Трейлер: {movie.title}</p>}
       {isDark && isTrailer && <p className="cinema__label">Трейлер: {movie.trailer.title}</p>}
       {isDark && isTrailer && <button className="cinema__skip button button--quiet" onClick={endTrailer}>Пропустить трейлер</button>}
       {intro.isIntro && <button className="cinema__skip button button--quiet" onClick={intro.skip}>Пропустить заставку</button>}
@@ -132,7 +144,7 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
         {seatedAt && (
           <>
             <button className="button button--quiet" onClick={toggleDark}>
-              {isDark ? 'Включить свет' : src === TEST_REEL ? 'Начать сеанс (тестовый ролик)' : 'Начать сеанс'}
+              {isDark ? 'Включить свет' : youtube ? 'Смотреть трейлер' : src === TEST_REEL ? 'Начать сеанс (тестовый ролик)' : 'Начать сеанс'}
             </button>
             <button className="button button--quiet" onClick={onStandUp}>Другое место</button>
           </>
