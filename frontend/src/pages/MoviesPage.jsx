@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getGenres, getMovies } from '../api/movies.js'
+import FindAnywhere from '../components/FindAnywhere.jsx'
 import { MovieGrid } from '../components/MovieCard.jsx'
 import OpenFilms from '../components/OpenFilms.jsx'
-import { OPEN_ANIME, OPEN_HORROR } from '../lib/openFilms.js'
+import { OPEN_ANIME, OPEN_FILMS, OPEN_HORROR } from '../lib/openFilms.js'
 import { Empty, Loaded } from '../components/States.jsx'
 import { plural } from '../lib/format.js'
 import { useLoad } from '../lib/useLoad.js'
 import { useTitle } from '../lib/useTitle.js'
+
+// С двух букв: так же проверяет сервер.
+const MIN_FIND_LENGTH = 2
+
+const findOpen = (search) => OPEN_FILMS.filter((film) =>
+  `${film.title} ${film.originalTitle}`.toLowerCase().includes(search.toLowerCase()))
 
 export default function MoviesPage() {
   useTitle('Фильмы')
@@ -18,6 +25,8 @@ export default function MoviesPage() {
   const onlineOnly = params.get('online') === '1'
   const page = Number(params.get('page')) || 1
   const [text, setText] = useState(search)
+
+  const openFilms = search ? findOpen(search) : []
 
   const genres = useLoad(getGenres, [])
   const movies = useLoad(
@@ -68,7 +77,7 @@ export default function MoviesPage() {
       <Loaded state={movies}>
         {({ data, totalRecords, totalPages }) => data.length === 0 ? (
           <Empty action={<button className="button button--quiet" onClick={reset}>Сбросить фильтры</button>}>
-            По этим условиям фильмов нет.
+            {onlineOnly ? 'Среди онлайн-фильмов такого нет. Снимите галочку или сбросьте фильтры.' : 'В нашем каталоге такого фильма нет.'}
           </Empty>
         ) : (
           <div className={movies.loading ? 'is-updating' : ''}>
@@ -84,6 +93,9 @@ export default function MoviesPage() {
           </div>
         )}
       </Loaded>
+
+      {openFilms.length > 0 && <><h2>Открытые фильмы онлайн</h2><OpenFilms films={openFilms} /></>}
+      {search.length >= MIN_FIND_LENGTH && <FindAnywhere key={search} title={search} />}
 
       {!search && (
         <>

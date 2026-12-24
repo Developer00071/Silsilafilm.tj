@@ -17,6 +17,7 @@ public partial class KinopoiskClient(
     ILogger<KinopoiskClient> logger) : IMovieInfoClient
 {
     private const string YouTube = "YOUTUBE";
+    private const string FilmType = "FILM";
 
     // The strictest limit of the source is 5 requests per second.
     private static readonly TimeSpan RequestDelay = TimeSpan.FromMilliseconds(220);
@@ -69,10 +70,20 @@ public partial class KinopoiskClient(
         };
     }
 
+    public async Task<IReadOnlyList<MovieReferenceDto>> SearchAsync(string title, CancellationToken ct)
+    {
+        var response = await SearchByKeywordAsync(title, ct);
+
+        // Series are skipped: the catalog has only movies.
+        return response?.Films?
+            .Where(film => film.Type is null or FilmType)
+            .Select(film => new MovieReferenceDto(film.FilmId))
+            .ToList() ?? [];
+    }
+
     public async Task<int?> FindIdAsync(string title, int? year, CancellationToken ct)
     {
-        var response = await GetAsync<SearchResponse>(
-            $"/api/v2.1/films/search-by-keyword?keyword={Uri.EscapeDataString(title)}&page=1", ct);
+        var response = await SearchByKeywordAsync(title, ct);
 
         // The source returns similar titles too, so the name must be the same.
         return response?.Films?
@@ -83,6 +94,10 @@ public partial class KinopoiskClient(
             .Select(film => (int?)film.FilmId)
             .FirstOrDefault();
     }
+
+    private Task<SearchResponse?> SearchByKeywordAsync(string title, CancellationToken ct) =>
+        GetAsync<SearchResponse>(
+            $"/api/v2.1/films/search-by-keyword?keyword={Uri.EscapeDataString(title)}&page=1", ct);
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken ct) where T : class
     {
@@ -144,7 +159,7 @@ public partial class KinopoiskClient(
     private record VideoItem(string? Url, string? Name, string? Site);
     private record GenreItem(string? Genre);
     private record SearchResponse(List<SearchItem>? Films);
-    private record SearchItem(int FilmId, string? NameRu, string? NameEn, string? Year);
+    private record SearchItem(int FilmId, string? NameRu, string? NameEn, string? Year, string? Type);
     private record Film(
         string? NameRu, string? NameEn, string? NameOriginal, string? PosterUrl, string? CoverUrl,
         string? Description, string? ShortDescription, int? Year, int? FilmLength, decimal? RatingKinopoisk,

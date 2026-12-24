@@ -14,6 +14,9 @@ public class MovieImportService(
     private const int MaxPopularPages = 10;
     private const int LookupPageSize = 50;
 
+    // A new movie costs two requests of the daily quota.
+    private const int MaxSearchResults = 5;
+
     public async Task<Response<ImportResultDto>> ImportAsync(int count, CancellationToken ct)
     {
         var (added, updated) = (0, 0);
@@ -55,6 +58,30 @@ public class MovieImportService(
         return Response<ImportResultDto>.Success(new ImportResultDto(added, updated, false));
     }
 
+    public async Task<Response<List<MovieCardDto>>> SearchAsync(string title, CancellationToken ct)
+    {
+        var cards = new List<MovieCardDto>();
+
+        try
+        {
+            foreach (var reference in (await client.SearchAsync(title.Trim(), ct)).Take(MaxSearchResults))
+            {
+                var card = await GetOrImportAsync(reference.ExternalId, ct);
+
+                if (card is not null)
+                    cards.Add(card);
+            }
+        }
+        catch (Exception ex) when (IsSourceError(ex, ct))
+        {
+            // What was found before the error is still shown.
+            if (cards.Count == 0)
+                return Response<List<MovieCardDto>>.Fail(HttpStatusCode.BadGateway, GetErrorMessage(ex));
+        }
+
+        return Response<List<MovieCardDto>>.Success(cards);
+    }
+
     public async Task<MovieCardDto?> FindOrImportAsync(string title, int? year, CancellationToken ct)
     {
         var existing = await FindInCatalogAsync(title, year, ct);
@@ -66,28 +93,30 @@ public class MovieImportService(
         {
             var externalId = await client.FindIdAsync(title, year, ct);
 
-            if (externalId is null)
-                return null;
-
             // The movie can already be in the catalog under another title.
-            var card = await repository.GetCardByExternalIdAsync(externalId.Value, ct);
-
-            if (card is not null)
-                return card;
-
-            var info = await client.GetDetailsAsync(externalId.Value, ct);
-
-            if (info is null)
-                return null;
-
-            await repository.TryAddFromExternalAsync(info, ct);
-            return await repository.GetCardByExternalIdAsync(externalId.Value, ct);
+            return externalId is null ? null : await GetOrImportAsync(externalId.Value, ct);
         }
         catch (Exception ex) when (IsSourceError(ex, ct))
         {
             // The movie name is still useful to the user, so the search does not fail.
             return null;
         }
+    }
+
+    private async Task<MovieCardDto?> GetOrImportAsync(int externalId, CancellationToken ct)
+    {
+        var card = await repository.GetCardByExternalIdAsync(externalId, ct);
+
+        if (card is not null)
+            return card;
+
+        var info = await client.GetDetailsAsync(externalId, ct);
+
+        if (info is null)
+            return null;
+
+        await repository.TryAddFromExternalAsync(info, ct);
+        return await repository.GetCardByExternalIdAsync(externalId, ct);
     }
 
     private async Task<MovieCardDto?> FindInCatalogAsync(string title, int? year, CancellationToken ct)

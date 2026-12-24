@@ -14,6 +14,7 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddFrontendCors(builder.Configuration);
 builder.Services.AddSwaggerWithJwt();
 builder.Services.AddApiControllers();
+builder.Services.AddRequestLimits();
 
 var app = builder.Build();
 
@@ -40,6 +41,7 @@ app.UseStaticFiles();
 app.UseCors(CorsExtensions.FrontendPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 var summaries = new[]
 {
