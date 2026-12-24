@@ -8,6 +8,9 @@ import { formatClock } from '../lib/format.js'
 import { prefersCalm } from '../lib/motion.js'
 import { loadSubtitles, subtitleAt } from '../lib/subtitles.js'
 import { useIntro } from '../lib/useIntro.js'
+import { createWorldSound } from '../immersion/worldSound.js'
+import { WORLDS, worldOf } from '../lib/worlds.js'
+import WorldStage from './WorldStage.jsx'
 import { describeSound } from '../immersion/hallSound.js'
 
 // Wikimedia иногда отвечает «слишком много запросов», через пару секунд видео открывается.
@@ -63,6 +66,11 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
   // Перед фильмом тот же <video> показывает трейлер: так Safari не требует второго нажатия для звука.
   const [isTrailer, setIsTrailer] = useState(false)
   const [note, setNote] = useState(null)
+  // «Войти в фильм»: null - зритель в зале, { kind, hallView } - в мире фильма.
+  const [world, setWorld] = useState(null)
+  const [isEntering, setIsEntering] = useState(false)
+  const worldSound = useRef(null)
+  const wasPlaying = useRef(false)
 
   const latest = useRef(null)
   latest.current = { level, choice, scenes, togglePlay, isPlaying, place, isTrailer }
@@ -135,6 +143,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
     const element = video.current
     return () => {
       clearTimeout(retryTimer.current)
+      worldSound.current?.close()
       element.pause()
       closeAudio(element)
     }
@@ -202,6 +211,38 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
       resume.current.isPlaying = hasStarted.current && !intro.isRunning.current
       video.current.load()
     }, RETRY_MS)
+  }
+  async function enterWorld() {
+    // Зал ещё загружается
+    if (!engine.current?.enterScreen || isEntering) return
+    // Звук разрешён только при нажатии, поэтому готовим его сразу.
+    worldSound.current = createWorldSound()
+    wasPlaying.current = !video.current.paused
+    setIsSettings(false)
+    setIsEntering(true)
+    const { current } = engine
+    await current.enterScreen()
+    if (engine.current !== current) return
+    const kind = worldOf(movie.genres)
+    const hallView = current.snapshot()
+    current.setAsleep(true)
+    video.current.pause()
+    worldSound.current?.play(kind, isMuted)
+    setWorld({ kind, hallView })
+    setIsEntering(false)
+  }
+  function changeWorld(kind) {
+    setWorld({ ...world, kind })
+    worldSound.current?.play(kind, isMuted)
+  }
+  function leaveWorld() {
+    worldSound.current?.close()
+    worldSound.current = null
+    setWorld(null)
+    engine.current?.setAsleep(false)
+    engine.current?.sitAt(SEATS[place][1])
+    if (wasPlaying.current) video.current.play().catch(() => {})
+    stage.current?.focus({ preventScroll: true })
   }
   const showTitle = () => intro.start(() => video.current.play().catch(() => {}))
   /** Пока идёт титр, фильм успевает загрузиться. */
@@ -288,7 +329,8 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
         {isTrailer && <p className="cinema__label">Трейлер: {movie.trailer.title}</p>}
         {isTrailer && <button className="cinema__skip button button--quiet" onClick={endTrailer}>Пропустить трейлер</button>}
         {intro.isIntro && <button className="cinema__skip button button--quiet" onClick={intro.skip}>Пропустить заставку</button>}
-        {!isPlaying && !intro.isIntro && (
+        {isEntering && <div className="cinema__pass" aria-hidden="true" />}
+        {!isPlaying && !intro.isIntro && !isEntering && !world && (
           <button className="cinema__start button" onClick={togglePlay}>{time > 0 ? 'Продолжить' : 'Смотреть'}</button>
         )}
         <p className="hidden" role="status">{active ? `Эффект погружения: ${EFFECTS[active]}` : ''}</p>
@@ -331,7 +373,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
           </label>
           </div>
         )}
-        <div className="cinema__bar">
+        <div className="cinema__bar" inert={isEntering || Boolean(world)}>
           <div className="timeline">
             <div className="timeline__scenes" aria-hidden="true">
               {duration > 0 && !isTrailer && scenes.map((scene) => (
@@ -352,9 +394,11 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
               </select>
             </label>
           )}
+          {view === 'hall' && !isTrailer && !intro.isIntro && <button className="cinema__enter" onClick={enterWorld} title={WORLDS[worldOf(movie.genres)]}>Войти в фильм</button>}
           <button aria-expanded={isSettings} onClick={() => setIsSettings(!isSettings)}>Настройки</button>
           <button onClick={toggleFull}>{isFull ? 'Свернуть' : 'На весь экран'}</button>
         </div>
+        {world && <WorldStage {...world} onChange={changeWorld} onExit={leaveWorld} onFail={leaveWorld} />}
       </div>
 
       {canMark && (

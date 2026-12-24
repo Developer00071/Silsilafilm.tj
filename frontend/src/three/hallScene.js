@@ -110,7 +110,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
       const eye = hall.eyeAt(place.row, place.seat)
       const end = { position: eye, turn: facing(eye, screenPoint) }
       const seat = hall.seatPosition(place.row, place.seat)
-      if (wasSeated) flight = { stops: [from, end], time: 0, duration: 1.1 }
+      if (wasSeated) flight = { stops: [from, end], time: 0, duration: Math.min(2.6, 1.1 + from.position.distanceTo(eye) * 0.12) }
       else {
         const near = seat.clone().add(new THREE.Vector3(0.35, 1.75, -2.5))
         const above = seat.clone().add(new THREE.Vector3(0.75, 2.0, -0.55))
@@ -126,6 +126,27 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
     base.position.copy(last.position)
     base.turn.copy(last.turn)
     flight.path = new THREE.CatmullRomCurve3(flight.stops.map((stop) => stop.position), false, 'centripetal')
+  }
+
+  /** Зритель встаёт и летит в экран. Место запоминается: sitAt вернёт его обратно. */
+  function enterScreen() {
+    const rise = camera.position.clone().add(new THREE.Vector3(0, 0.75, 0))
+    const front = new THREE.Vector3(0, screen.y - 0.1, screen.z + 5)
+    const end = new THREE.Vector3(0, screen.y, screen.z + 0.5)
+    const ahead = new THREE.Vector3(0, screen.y, screen.z - 2)
+    const stops = [{ position: camera.position.clone(), turn: camera.quaternion.clone() },
+      ...[rise, front, end].map((position) => ({ position, turn: facing(position, ahead) }))]
+    look.toYaw = look.toPitch = look.yaw = look.pitch = 0
+    base.position.copy(end)
+    base.turn.copy(stops.at(-1).turn)
+    return new Promise((resolve) => {
+      // На очень медленном компьютере не заставляем ждать, пока камера долетит.
+      setTimeout(resolve, 5000)
+      flight = {
+        stops, time: 0, duration: calm ? 0.001 : 3.2, onEnd: resolve,
+        path: new THREE.CatmullRomCurve3(stops.map((stop) => stop.position), false, 'centripetal'),
+      }
+    })
   }
 
   let isDark = false
@@ -223,7 +244,7 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
   const yawTurn = new THREE.Quaternion()
   const pitchTurn = new THREE.Quaternion()
   const [axisX, axisY] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]
-  renderer.setAnimationLoop((ms) => {
+  function draw(ms) {
     clock.update(ms)
     // Метка первого кадра бывает раньше создания таймера, тогда разница отрицательная.
     const delta = THREE.MathUtils.clamp(clock.getDelta(), 0, 0.05)
@@ -235,7 +256,11 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
       const at = t * (flight.stops.length - 1)
       const i = Math.min(Math.floor(at), flight.stops.length - 2)
       camera.quaternion.slerpQuaternions(flight.stops[i].turn, flight.stops[i + 1].turn, THREE.MathUtils.smoothstep(at - i, 0, 1))
-      if (flight.time >= flight.duration) flight = null
+      if (flight.time >= flight.duration) {
+        const { onEnd } = flight
+        flight = null
+        onEnd?.()
+      }
     } else {
       const k = 1 - Math.exp(-delta * 9)
       look.yaw += (look.toYaw - look.yaw) * k
@@ -293,10 +318,32 @@ export function createHallScene(container, { rows, seatsPerRow, movie, video, ca
     hall.screenLight.intensity = 26 + 130 * (1 - houseLight)
     filmWindow?.update(showsFilm, camera, container)
     renderer.render(hall.scene, camera)
-  })
+  }
+  renderer.setAnimationLoop(draw)
+
+  /** Кресла зала, как их видно с экрана: canvas-снимок для мира фильма. */
+  function snapshot() {
+    const kept = { position: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov }
+    const view = overview()
+    camera.position.copy(view.position)
+    camera.quaternion.copy(view.turn)
+    hall.setHouse(0.6)
+    renderer.render(hall.scene, camera)
+    const copy = document.createElement('canvas')
+    copy.width = 1024
+    copy.height = Math.round((1024 * canvas.height) / canvas.width)
+    copy.getContext('2d').drawImage(canvas, 0, 0, copy.width, copy.height)
+    camera.position.copy(kept.position)
+    camera.quaternion.copy(kept.turn)
+    camera.fov = kept.fov
+    camera.updateProjectionMatrix()
+    return copy
+  }
 
   return {
-    setSeats, sitAt, setDark, startAudio: director.startAudio,
+    setSeats, sitAt, setDark, enterScreen, snapshot,
+    /** Пока зритель в мире фильма, зал не рисуем. */
+    setAsleep: (value) => renderer.setAnimationLoop(value ? null : draw), startAudio: director.startAudio,
     destroy() {
       director.getSound()?.place(null)
       renderer.setAnimationLoop(null)
