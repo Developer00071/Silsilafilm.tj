@@ -34,6 +34,7 @@ public static class ApiResponseExtensions
                 HttpStatusCode.Unauthorized => "Нужно войти в аккаунт",
                 HttpStatusCode.Forbidden => "Недостаточно прав",
                 HttpStatusCode.NotFound => "Не найдено",
+                HttpStatusCode.TooManyRequests => "Слишком много запросов. Подождите минуту",
                 _ => "Ошибка запроса"
             };
 

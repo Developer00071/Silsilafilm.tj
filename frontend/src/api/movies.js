@@ -13,6 +13,8 @@ export const getNewMovies = async (signal) =>
   HAS_NEW_MOVIES ? getData('/api/movies/new', { signal }) : (await getMovies({ pageSize: 12 }, signal)).data
 
 export const getMovie = (id, signal) => getData(`/api/movies/${id}`, { signal })
+/** Ищет во всём Кинопоиске. Найденные фильмы сразу попадают в каталог. */
+export const findMovies = (title) => getData('/api/movies/find', { method: 'POST', body: { title } })
 export const getGenres = (signal) => getData('/api/genres', { signal })
 
 const getWatchLink = (id, signal) => getData(`/api/movies/${id}/watch`, { signal })

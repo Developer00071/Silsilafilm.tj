@@ -174,6 +174,10 @@ textarea { resize: vertical; }
 .matches__score meter { flex: 1; min-width: 0; }
 .wish { display: grid; gap: 1rem; justify-items: start; max-width: 44rem; }
 
+/* Поиск за пределами каталога */
+.find { display: grid; justify-items: start; gap: 1rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
+.find > .grid, .find > .state { width: 100%; }
+
 /* Подписка */
 .benefits { display: grid; gap: 0.5rem; padding-left: 1.2rem; list-style: square; }
 .benefits li::marker { color: var(--saffron); }

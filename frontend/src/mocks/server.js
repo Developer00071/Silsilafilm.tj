@@ -108,6 +108,9 @@ export async function mockFetch(url, { method = 'GET', headers = {}, body } = {}
     return reply(200, bought)
   }
 
+  if (route === 'POST /api/movies/find')
+    return reply(200, movies.filter((m) => `${m.title} ${m.originalTitle}`.toLowerCase().includes(json.title.toLowerCase())).slice(0, 5).map(card))
+
   const favorites = (db.favorites[user.id] ??= [])
   if (route === 'GET /api/favorites') return reply(200, movies.filter((m) => favorites.includes(m.id)).map(card))
   if (pathname.startsWith('/api/favorites/')) {

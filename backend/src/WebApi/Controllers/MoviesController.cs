@@ -5,6 +5,7 @@ using Application.Interfaces.Services;
 using Application.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using WebApi.Extensions;
 
 namespace WebApi.Controllers;
@@ -71,6 +72,16 @@ public class MoviesController(
         }
 
         return NotFound(Response<object>.Fail(HttpStatusCode.NotFound, "Этот фильм нельзя скачать"));
+    }
+
+    /// <summary>Finds a movie that is not in the catalog yet. Takes a few seconds.</summary>
+    [Authorize]
+    [EnableRateLimiting(RateLimitExtensions.ExternalSearchPolicy)]
+    [HttpPost("find")]
+    public async Task<IActionResult> FindAsync(FindMoviesDto dto, CancellationToken ct)
+    {
+        var result = await importService.SearchAsync(dto.Title, ct);
+        return StatusCode(result.StatusCode, result);
     }
 
     /// <summary>Loads movies from Kinopoisk. Takes about a second per movie.</summary>

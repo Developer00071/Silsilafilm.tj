@@ -63,6 +63,7 @@
 | GET | `/api/movies/{id}/watch` | 🔑 + подписка | `{ videoUrl, downloadUrl }` - ссылки с токеном на 6 часов. Нет подписки - 403, нет видео - 404 |
 | GET | `/api/movies/{id}/download?token=` | по токену | файл MP4 (не JSON). Адрес берём из `/watch` |
 | GET | `/api/genres` | 🌐 | `[{ id, name }]` |
+| POST | `/api/movies/find` | 🔑 | `{ title }`. Ищет в Кинопоиске, добавляет в каталог и отдаёт до 5 `MovieCard`. До 6 раз в минуту |
 | POST | `/api/movies/import` | 👑 | загрузить фильмы из Кинопоиска |
 | PUT | `/api/movies/{id}/video` | 👑 | `{ videoUrl }` |
 
