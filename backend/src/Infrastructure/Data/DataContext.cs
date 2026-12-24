@@ -14,6 +14,7 @@ public class DataContext(DbContextOptions<DataContext> options) : DbContext(opti
     public DbSet<Hall> Halls => Set<Hall>();
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<AiRequest> AiRequests => Set<AiRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
