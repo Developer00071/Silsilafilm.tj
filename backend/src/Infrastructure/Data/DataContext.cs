@@ -15,6 +15,9 @@ public class DataContext(DbContextOptions<DataContext> options) : DbContext(opti
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<AiRequest> AiRequests => Set<AiRequest>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<WatchProgress> WatchProgress => Set<WatchProgress>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

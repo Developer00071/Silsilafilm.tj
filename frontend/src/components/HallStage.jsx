@@ -18,10 +18,10 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
   const video = useRef(null)
   const scene = useRef(null)
   const latest = useRef(null)
-  const movie = useMemo(() => withOpenCopy(film, USE_MOCKS), [film])
+  const movie = useMemo(() => withOpenCopy(film, USE_MOCKS && Boolean(film.videoUrl)), [film])
   // Нет файла на сервере - берём свободную копию, нет и её - проверочный ролик.
   const spare = hasOpenCopy(film) && withOpenCopy(film, true).videoUrl
-  // Сам фильм показывать нельзя (идёт только в кино) - на экране зала его трейлер с YouTube.
+  // Сам фильм показывать нельзя (идёт только в кино или нет подписки) - на экране зала его трейлер с YouTube.
   const youtube = movie.videoUrl ? null : youtubePlayerUrl(movie.trailerUrl)
   const trailerFrame = useRef(null)
   const canRead = !youtube && (!movie.videoUrl || canReadSession(movie))
@@ -33,7 +33,7 @@ export default function HallStage({ hall, movie: film, autoStart = false, chosen
   const [isDark, setIsDark] = useState(false)
   // Фильма нет - проверочный ролик зала.
   const [src, setSrc] = useState(movie.videoUrl || TEST_REEL)
-  latest.current = { hall, chosen, seatedAt, onToggle, isDark, scenes: getScenes(src), isTrailer, toggleDark }
+  latest.current = { hall, chosen, seatedAt, onToggle, isDark, scenes: getScenes(src === movie.videoUrl ? movie.sceneKey ?? src : src), isTrailer, toggleDark }
 
   useEffect(() => {
     let isGone = false

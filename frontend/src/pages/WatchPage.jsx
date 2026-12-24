@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { USE_MOCKS } from '../api/config.js'
 import { getProgress } from '../api/library.js'
-import { getMovie } from '../api/movies.js'
+import { getWatchableMovie } from '../api/movies.js'
+import { getMySubscription } from '../api/subscription.js'
 import ImmersivePlayer from '../components/ImmersivePlayer.jsx'
+import Paywall from '../components/Paywall.jsx'
 import { Empty, Loaded } from '../components/States.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { getOpenFilm, hasOpenCopy, withOpenCopy } from '../lib/openFilms.js'
 import { useLoad } from '../lib/useLoad.js'
 import { useTitle } from '../lib/useTitle.js'
@@ -15,22 +18,26 @@ const DEMO = { id: 0, title: 'Погружение: минута внутри ф
 export default function WatchPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
+  const { user } = useAuth()
   const [failed, setFailed] = useState(false)
   // Если файла нет на нашем сервере, берём свободную копию фильма.
   const [useCopy, setUseCopy] = useState(USE_MOCKS)
   const state = useLoad(async (signal) => {
     if (id === 'demo') return { movie: DEMO, start: 0 }
     const open = getOpenFilm(id)
-    if (open) return { movie: open, start: 0 }
+    if (open) {
+      const { isActive } = await getMySubscription(signal)
+      return { movie: { ...open, isLocked: !isActive }, start: 0 }
+    }
     const [movie, progress] = await Promise.all([
-      getMovie(id, signal),
+      getWatchableMovie(id, signal),
       getProgress(id, signal).catch(() => ({ positionSeconds: 0 })),
     ])
     return { movie, start: progress.positionSeconds }
-  }, [id])
+  }, [id, user?.id])
   useTitle(state.data?.movie.title)
   const loaded = state.data?.movie
-  const movie = useMemo(() => loaded && withOpenCopy(loaded, useCopy), [loaded, useCopy])
+  const movie = useMemo(() => loaded && (loaded.isLocked ? loaded : withOpenCopy(loaded, useCopy)), [loaded, useCopy])
   const onFail = () => (!useCopy && hasOpenCopy(loaded) ? setUseCopy(true) : setFailed(true))
 
   return (
@@ -38,13 +45,14 @@ export default function WatchPage() {
       <Loaded state={state}>
         {({ start }) => movie && (
           <>
-            {!movie.videoUrl && <Empty>Этот фильм нельзя посмотреть онлайн.</Empty>}
-            {movie.videoUrl && failed && (
+            {movie.isLocked && <Paywall movie={movie} />}
+            {!movie.isLocked && !movie.videoUrl && <Empty>Этот фильм нельзя посмотреть онлайн.</Empty>}
+            {!movie.isLocked && movie.videoUrl && failed && (
               <Empty action={<button className="button button--quiet" onClick={() => setFailed(false)}>Повторить</button>}>
                 Видео не загрузилось. Проверьте интернет и попробуйте ещё раз.
               </Empty>
             )}
-            {movie.videoUrl && !failed && (
+            {!movie.isLocked && movie.videoUrl && !failed && (
               <ImmersivePlayer key={movie.videoUrl} movie={movie} start={start} canMark={params.has('mark')} onFail={onFail} />
             )}
             <header className="watch__head">

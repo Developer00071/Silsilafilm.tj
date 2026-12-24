@@ -1,5 +1,6 @@
 const format = (options) => (value) => new Date(value).toLocaleString('ru-RU', options)
 
+export const formatDate = format({ day: 'numeric', month: 'long', year: 'numeric' })
 export const formatTime = format({ hour: '2-digit', minute: '2-digit' })
 export const formatDay = format({ weekday: 'long', day: 'numeric', month: 'long' })
 export const formatDateTime = format({ day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })

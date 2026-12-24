@@ -9,6 +9,7 @@ const LINKS = [
   ['/ai', 'Поиск по фото'],
   ['/tickets', 'Мои билеты'],
   ['/favorites', 'Избранное'],
+  ['/subscription', 'Подписка'],
 ]
 
 export default function Header() {

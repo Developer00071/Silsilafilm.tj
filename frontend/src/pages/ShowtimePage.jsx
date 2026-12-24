@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client.js'
-import { getMovie } from '../api/movies.js'
+import { getWatchableMovie } from '../api/movies.js'
 import { buyTickets, getSeats, getShowtimes } from '../api/tickets.js'
 import HallStage from '../components/HallStage.jsx'
 import SeatMap, { isSame } from '../components/SeatMap.jsx'
@@ -28,8 +28,8 @@ export default function ShowtimePage() {
   const info = useLoad(async (signal) => {
     const showtime = (await getShowtimes({}, signal)).find((item) => item.id === id)
     if (!showtime) throw new ApiError(404, 'Сеанс уже начался или его отменили. Выберите другое время.')
-    return { showtime, movie: await getMovie(showtime.movieId, signal) }
-  }, [id])
+    return { showtime, movie: await getWatchableMovie(showtime.movieId, signal) }
+  }, [id, user?.id])
   const seats = useLoad((signal) => getSeats(id, signal), [id])
 
   function toggle(place) {

@@ -5,6 +5,7 @@ using Application.Interfaces.Services;
 using Application.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebApi.Extensions;
 
 namespace WebApi.Controllers;
 
@@ -13,6 +14,8 @@ namespace WebApi.Controllers;
 public class MoviesController(
     IMovieService service,
     IMovieImportService importService,
+    IWatchService watchService,
+    IVideoTokenService tokenService,
     IWebHostEnvironment environment) : ControllerBase
 {
     private const string AdminRole = "Admin";
@@ -38,10 +41,23 @@ public class MoviesController(
         return StatusCode(result.StatusCode, result);
     }
 
+    /// <summary>Temporary links for watching and downloading. Needs an active subscription.</summary>
+    [Authorize]
+    [HttpGet("{id:int}/watch")]
+    public async Task<IActionResult> GetWatchLinkAsync(int id, CancellationToken ct)
+    {
+        var result = await watchService.GetLinkAsync(User.GetUserId(), id, ct);
+        return StatusCode(result.StatusCode, result);
+    }
+
     [HttpGet("{id:int}/download")]
-    public async Task<IActionResult> DownloadAsync(int id, CancellationToken ct)
+    public async Task<IActionResult> DownloadAsync(int id, [FromQuery] string? token, CancellationToken ct)
     {
         var movie = await service.GetByIdAsync(id, ct);
+
+        if (movie.Data?.VideoUrl is { Length: > 0 } videoUrl && !tokenService.IsValid(token, videoUrl))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                Response<object>.Fail(HttpStatusCode.Forbidden, "Для скачивания нужна подписка"));
 
         // Only the file name is used, so files outside the videos folder cannot be downloaded.
         var fileName = Path.GetFileName(movie.Data?.VideoUrl);

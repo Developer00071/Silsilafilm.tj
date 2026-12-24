@@ -16,7 +16,7 @@ partial class DataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224111714_AddTicketsAndAi";
+    public override string LastMigrationId => "20261224163000_AddSubscriptionsAndLibrary";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -56,6 +56,24 @@ partial class DataContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId", "CreatedAt");
 
                 b.ToTable("AiRequests");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Favorite", b =>
+            {
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("MovieId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId", "MovieId");
+
+                b.HasIndex("MovieId");
+
+                b.ToTable("Favorites");
             });
 
         modelBuilder.Entity("Domain.Entities.Genre", b =>
@@ -169,6 +187,43 @@ partial class DataContextModelSnapshot : ModelSnapshot
                 b.ToTable("MovieGenres");
             });
 
+        modelBuilder.Entity("Domain.Entities.Subscription", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("EndsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("PlanId")
+                    .HasColumnType("integer");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<DateTime>("StartsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "EndsAt");
+
+                b.ToTable("Subscriptions");
+            });
+
         modelBuilder.Entity("Domain.Entities.User", b =>
             {
                 var id = b.Property<int>("Id")
@@ -209,6 +264,30 @@ partial class DataContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Domain.Entities.WatchProgress", b =>
+            {
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("MovieId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<int>("PositionSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId", "MovieId");
+
+                b.HasIndex("MovieId");
+
+                b.ToTable("WatchProgress");
             });
 
         modelBuilder.Entity("SilsilaFilm.Domain.Entities.Hall", b =>
@@ -338,6 +417,23 @@ partial class DataContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("Domain.Entities.Favorite", b =>
+            {
+                b.HasOne("Domain.Entities.Movie", "Movie")
+                    .WithMany()
+                    .HasForeignKey("MovieId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Movie");
+            });
+
         modelBuilder.Entity("Domain.Entities.MovieGenre", b =>
             {
                 b.HasOne("Domain.Entities.Genre", "Genre")
@@ -353,6 +449,32 @@ partial class DataContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Genre");
+
+                b.Navigation("Movie");
+            });
+
+        modelBuilder.Entity("Domain.Entities.Subscription", b =>
+            {
+                b.HasOne("Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Domain.Entities.WatchProgress", b =>
+            {
+                b.HasOne("Domain.Entities.Movie", "Movie")
+                    .WithMany()
+                    .HasForeignKey("MovieId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
                 b.Navigation("Movie");
             });

@@ -35,6 +35,7 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseMiddleware<VideoAccessMiddleware>();
 app.UseStaticFiles();
 app.UseCors(CorsExtensions.FrontendPolicy);
 app.UseAuthentication();

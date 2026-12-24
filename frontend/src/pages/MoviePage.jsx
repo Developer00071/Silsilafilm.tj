@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getFavorites, setFavorite } from '../api/library.js'
-import { downloadUrl, getMovie } from '../api/movies.js'
+import { downloadMovie, getMovie } from '../api/movies.js'
+import { getMySubscription } from '../api/subscription.js'
 import { getShowtimes } from '../api/tickets.js'
 import Poster from '../components/Poster.jsx'
 import Showtimes from '../components/Showtimes.jsx'
@@ -42,6 +43,32 @@ function FavoriteButton({ movie }) {
   )
 }
 
+/** Кнопки онлайн-фильма. Без подписки ведут на выбор тарифа. */
+function WatchButtons({ movie }) {
+  const { user } = useAuth()
+  const subscription = useLoad(getMySubscription, [user?.id])
+  const [error, setError] = useState(null)
+  const [isBusy, setIsBusy] = useState(false)
+
+  if (!subscription.data?.isActive)
+    return <Link className="button" to="/subscription" state={{ back: `/watch/${movie.id}` }}>Смотреть по подписке</Link>
+
+  async function download() {
+    setIsBusy(true)
+    setError(null)
+    await downloadMovie(movie.id).catch((failure) => setError(failure.message))
+    setIsBusy(false)
+  }
+
+  return (
+    <>
+      <Link className="button" to={`/watch/${movie.id}`}>Смотреть</Link>
+      <button className="button button--quiet" disabled={isBusy} onClick={download}>Скачать</button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </>
+  )
+}
+
 export default function MoviePage() {
   const { id } = useParams()
   const movie = useLoad((signal) => getMovie(id, signal), [id])
@@ -67,8 +94,7 @@ export default function MoviePage() {
               </p>
               <p className="lead">{data.description}</p>
               <div className="actions">
-                {data.videoUrl && <Link className="button" to={`/watch/${data.id}`}>Смотреть</Link>}
-                {data.videoUrl && <a className="button button--quiet" href={downloadUrl(data)} download>Скачать</a>}
+                {data.videoUrl && <WatchButtons movie={data} />}
                 {!data.videoUrl && showtimes.data?.length > 0 && <a className="button" href="#showtimes">Купить билет</a>}
                 <FavoriteButton movie={data} />
               </div>
