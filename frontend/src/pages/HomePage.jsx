@@ -62,6 +62,11 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="section">
+        <header className="section__head"><h2>Станьте звездой афиши</h2><Link to="/star">Сделать афишу</Link></header>
+        <p className="lead">Сфотографируйтесь, и сайт нарисует афишу с вами в главной роли. Её можно скачать.</p>
+      </section>
+
       <section className="section section--split" id="photo">
         <div>
           <h2>Найди фильм по фото</h2>

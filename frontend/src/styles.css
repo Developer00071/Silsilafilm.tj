@@ -268,6 +268,24 @@ textarea { resize: vertical; }
 .cinema__frame { position: relative; width: min(76%, calc((100svh - 4rem) * 0.76 * 16 / 9)); aspect-ratio: 16 / 9; will-change: transform; }
 .cinema:fullscreen .cinema__frame { width: min(80%, calc(100vh * 0.8 * 16 / 9)); }
 .cinema__frame video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.cinema__bar .cinema__enter { padding: 0.4rem 0.9rem; border-radius: var(--radius); background: var(--saffron); color: #2a1100; font-weight: 700; }
+/* Проход сквозь экран: перед самым миром всё заливает светом. */
+.cinema__pass { position: absolute; inset: 0; z-index: 3; background: #ffe9c4; opacity: 0; animation: pass 3.2s linear both; }
+@keyframes pass { 0%, 84% { opacity: 0; } 100% { opacity: 1; } }
+.world { position: absolute; inset: 0; z-index: 4; background: #ffe9c4; outline: none; overflow: hidden; }
+.world__canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 1.1s ease-out; }
+.world--ready .world__canvas { opacity: 1; }
+.world__canvas canvas { display: block; touch-action: none; cursor: grab; }
+.world__canvas canvas:active { cursor: grabbing; }
+.world__top { position: absolute; inset: 1.25rem 1.25rem auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; pointer-events: none; }
+.world__top > * { pointer-events: auto; }
+.world__top .button { padding: 0.55rem 1rem; }
+.world__top .chips button { background: rgb(7 4 10 / 0.6); }
+.world__top .chips button[aria-pressed='true'] { background: var(--cream); }
+.world__bottom { position: absolute; inset: auto 1.25rem 1.5rem; display: grid; justify-items: center; pointer-events: none; }
+.world__keys { padding: 0.4rem 0.9rem; border-radius: var(--radius); background: rgb(7 4 10 / 0.6); }
+.world__touch { display: none; gap: 0.75rem; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none; }
+@media (pointer: coarse) { .world__keys { display: none; } .world__touch { display: flex; } }
 /* Safari: настоящее видео лежит под прозрачным экраном зала, см. three/filmWindow.js */
 .cinema--window.cinema--hall { isolation: isolate; }
 .cinema--window.cinema--hall .cinema__frame { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; transform: none !important; will-change: auto; pointer-events: none; }
@@ -313,13 +331,32 @@ textarea { resize: vertical; }
   .hall__canvas { position: relative; height: 54svh; }
   .hall__bar { position: static; padding: 1rem 1.25rem; background: none; }
 }
-@media (max-width: 70rem) {
+/* Вы на афише */
+.star { display: grid; grid-template-columns: minmax(0, min(26rem, calc((100svh - 9rem) / 1.5))) minmax(0, 34rem); padding-top: 1.5rem; justify-content: center; align-items: start; gap: clamp(2rem, 5vw, 5rem); }
+.star__poster { position: sticky; top: 5.5rem; }
+.star__poster canvas { display: block; width: 100%; max-height: calc(100svh - 7.5rem); aspect-ratio: 2 / 3; object-fit: contain; }
+.star__poster .is-movable { cursor: grab; touch-action: none; }
+.star__camera { position: absolute; inset: 0; display: grid; place-items: center; background: #07040a; }
+.star__camera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.star__camera b { position: absolute; font: 900 9rem var(--display); color: var(--cream); text-shadow: 0 0.2rem 2rem #000; }
+.star__form { display: grid; gap: 1.4rem; justify-items: start; }
+.star__form > label:not(.button) { display: grid; gap: 0.4rem; width: 100%; }
+.star__form h2 { font-size: 1.15rem; margin-bottom: 0.6rem; }
+.star__form input[type='range'] { width: 100%; padding: 0; accent-color: var(--saffron); }
+.star__file { position: relative; cursor: pointer; }
+.star__file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.star__file:focus-within { outline: 3px solid var(--saffron); outline-offset: 3px; }
+
+@media (max-width: 86rem) { .menu { gap: 1.35rem; } }
+@media (max-width: 77rem) {
   .menu-button { display: block; }
   .menu { display: none; }
   .menu--open { display: grid; position: absolute; inset: 100% 0 auto; gap: 0.5rem; padding: 1rem var(--gutter) 1.75rem; justify-items: start; background: var(--ground); border-bottom: 1px solid var(--line); }
   .menu--open a:not(.button), .menu--open button { font-size: 1.25rem; }
 }
 @media (max-width: 52rem) {
+  .star { grid-template-columns: minmax(0, 1fr); }
+  .star__poster { position: relative; top: 0; }
   .chain { height: auto; min-height: 0; }
   .chain__canvas { position: relative; inset: auto; height: 56svh; }
   .chain__panel { position: static; width: auto; }

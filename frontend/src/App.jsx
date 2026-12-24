@@ -10,6 +10,7 @@ import MoviePage from './pages/MoviePage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import AiPage from './pages/AiPage.jsx'
 import ChainPage from './pages/ChainPage.jsx'
+import StarPage from './pages/StarPage.jsx'
 import ShowtimePage from './pages/ShowtimePage.jsx'
 import TicketsPage from './pages/TicketsPage.jsx'
 import WatchPage from './pages/WatchPage.jsx'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/movies/:id" element={<MoviePage />} />
           <Route path="/watch/:id" element={<WatchPage />} />
           <Route path="/chain" element={<ChainPage />} />
+          <Route path="/star" element={<StarPage />} />
           <Route path="/showtimes/:id" element={<ShowtimePage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
