@@ -131,20 +131,18 @@ export function createHeroScene(container, { movies, intro, calm, onHover, onPic
   film.frustumCulled = false
   world.add(film)
 
-  // Кадры: сначала нарисованная афиша, затем настоящий постер, если сервер картинок разрешает.
+  // На кадрах нарисованные афиши: сервер постеров не разрешает (CORS) брать его картинки в WebGL.
   const textures = movies.map((movie) => {
     const texture = keep(new THREE.CanvasTexture(drawPoster(movie)))
     texture.colorSpace = THREE.SRGBColorSpace
     texture.anisotropy = 8
     return texture
   })
-  // У афиши название внизу, у настоящего постера интереснее середина.
-  const shifts = movies.map(() => ({ value: 0 }))
   const frameGeometry = keep(new THREE.PlaneGeometry(FRAME_WIDTH, FRAME_HEIGHT, 24, 1))
   const frames = Array.from({ length: FRAME_COUNT }, (_, index) => {
     const movieIndex = index % movies.length
     const uniforms = {
-      uTime: time, uMap: { value: textures[movieIndex] }, uOffset: { value: 0 }, uActive: { value: 0 }, uShift: shifts[movieIndex], uFar: far,
+      uTime: time, uMap: { value: textures[movieIndex] }, uOffset: { value: 0 }, uActive: { value: 0 }, uFar: far,
     }
     const mesh = new THREE.Mesh(frameGeometry, keep(new THREE.ShaderMaterial({
       uniforms,
@@ -162,12 +160,12 @@ export function createHeroScene(container, { movies, intro, calm, onHover, onPic
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap; uniform float uActive, uShift;
+        uniform sampler2D uMap; uniform float uActive;
         varying vec2 vUv; varying vec3 vNormal2; varying vec3 vView;
         ${fogGlsl}
         void main() {
           // Постер вертикальный, кадр горизонтальный: видна только полоса постера.
-          vec2 uv = vec2(vUv.x, vUv.y * ${(FRAME_HEIGHT / FRAME_WIDTH * (400 / 600)).toFixed(4)} + uShift);
+          vec2 uv = vec2(vUv.x, vUv.y * ${(FRAME_HEIGHT / FRAME_WIDTH * (400 / 600)).toFixed(4)});
           vec3 c = texture2D(uMap, uv).rgb;
           float facing = max(dot(normalize(vNormal2), normalize(vView)), 0.0);
           c *= 0.36 + 0.72 * facing + uActive * 0.25;
@@ -402,23 +400,7 @@ export function createHeroScene(container, { movies, intro, calm, onHover, onPic
   visibility.observe(container)
   renderer.setAnimationLoop(render)
 
-  let destroyed = false
-  movies.forEach((movie, i) => {
-    if (!movie.posterUrl) return
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => {
-      if (destroyed) return
-      textures[i].dispose()
-      textures[i].image = image
-      textures[i].needsUpdate = true
-      shifts[i].value = 0.42
-    }
-    image.src = movie.posterUrl
-  })
-
   return () => {
-    destroyed = true
     renderer.setAnimationLoop(null)
     observer.disconnect()
     visibility.disconnect()

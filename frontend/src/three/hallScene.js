@@ -31,12 +31,9 @@ export function createHallScene(container, { rows, seatsPerRow, movie, calm, onS
   const ctx = canvas.getContext('2d')
   const texture = keep(new THREE.CanvasTexture(canvas))
   texture.colorSpace = THREE.SRGBColorSpace
-  function paintScreen(image) {
-    const scale = 1200 / image.width
-    ctx.drawImage(image, 0, 600 - image.height * scale, 1200, image.height * scale)
-    texture.needsUpdate = true
-  }
-  paintScreen(drawPoster(movie))
+  const art = drawPoster(movie)
+  const artHeight = (art.height * 1200) / art.width
+  ctx.drawImage(art, 0, 600 - artHeight, 1200, artHeight)
 
   const screen = new THREE.Mesh(
     keep(new THREE.PlaneGeometry(screenWidth, screenHeight)),
@@ -175,24 +172,10 @@ export function createHallScene(container, { rows, seatsPerRow, movie, calm, onS
     renderer.render(scene, camera)
   })
 
-  let destroyed = false
-  if (movie.posterUrl) {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => {
-      if (destroyed) return
-      const scale = 1200 / image.width
-      ctx.drawImage(image, 0, (600 - image.height * scale) * 0.3, 1200, image.height * scale)
-      texture.needsUpdate = true
-    }
-    image.src = movie.posterUrl
-  }
-
   return {
     setSeats,
     sitAt,
     destroy() {
-      destroyed = true
       renderer.setAnimationLoop(null)
       observer.disconnect()
       cushion.dispose()
