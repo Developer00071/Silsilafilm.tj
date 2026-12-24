@@ -1,6 +1,7 @@
 using Domain.Common;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using SilsilaFilm.Domain.Entities;
 
 namespace Infrastructure.Data;
 
@@ -10,6 +11,10 @@ public class DataContext(DbContextOptions<DataContext> options) : DbContext(opti
     public DbSet<Movie> Movies => Set<Movie>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<MovieGenre> MovieGenres => Set<MovieGenre>();
+    public DbSet<Hall> Halls => Set<Hall>();
+    public DbSet<Showtime> Showtimes => Set<Showtime>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<AiRequest> AiRequests => Set<AiRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

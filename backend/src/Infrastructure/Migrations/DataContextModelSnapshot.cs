@@ -16,7 +16,7 @@ partial class DataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223115335_AddMovies";
+    public override string LastMigrationId => "20261224111714_AddTicketsAndAi";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,37 @@ partial class DataContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Domain.Entities.AiRequest", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsSuccess")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Prompt")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "CreatedAt");
+
+                b.ToTable("AiRequests");
+            });
 
         modelBuilder.Entity("Domain.Entities.Genre", b =>
             {
@@ -180,19 +211,186 @@ partial class DataContextModelSnapshot : ModelSnapshot
                 b.ToTable("Users");
             });
 
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Hall", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Rows")
+                    .HasColumnType("integer");
+
+                b.Property<int>("SeatsPerRow")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("Halls");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Showtime", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("HallId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("MovieId")
+                    .HasColumnType("integer");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<DateTime>("StartsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("HallId");
+
+                b.HasIndex("MovieId");
+
+                b.HasIndex("StartsAt");
+
+                b.ToTable("Showtimes");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Ticket", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
+
+                b.Property<int>("Row")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Seat")
+                    .HasColumnType("integer");
+
+                b.Property<int>("ShowtimeId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("ShowtimeId", "Row", "Seat")
+                    .IsUnique();
+
+                b.ToTable("Tickets");
+            });
+
+        modelBuilder.Entity("Domain.Entities.AiRequest", b =>
+            {
+                b.HasOne("Domain.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("Domain.Entities.MovieGenre", b =>
             {
-                b.HasOne("Domain.Entities.Genre", null)
+                b.HasOne("Domain.Entities.Genre", "Genre")
                     .WithMany("MovieGenres")
                     .HasForeignKey("GenreId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Domain.Entities.Movie", null)
+                b.HasOne("Domain.Entities.Movie", "Movie")
                     .WithMany("MovieGenres")
                     .HasForeignKey("MovieId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("Genre");
+
+                b.Navigation("Movie");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Showtime", b =>
+            {
+                b.HasOne("SilsilaFilm.Domain.Entities.Hall", "Hall")
+                    .WithMany("Showtimes")
+                    .HasForeignKey("HallId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Domain.Entities.Movie", "Movie")
+                    .WithMany()
+                    .HasForeignKey("MovieId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Hall");
+
+                b.Navigation("Movie");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Ticket", b =>
+            {
+                b.HasOne("SilsilaFilm.Domain.Entities.Showtime", "Showtime")
+                    .WithMany("Tickets")
+                    .HasForeignKey("ShowtimeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Showtime");
             });
 
         modelBuilder.Entity("Domain.Entities.Genre", b =>
@@ -203,6 +401,16 @@ partial class DataContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Domain.Entities.Movie", b =>
             {
                 b.Navigation("MovieGenres");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Hall", b =>
+            {
+                b.Navigation("Showtimes");
+            });
+
+        modelBuilder.Entity("SilsilaFilm.Domain.Entities.Showtime", b =>
+            {
+                b.Navigation("Tickets");
             });
 #pragma warning restore 612, 618
     }
