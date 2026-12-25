@@ -1,7 +1,7 @@
 const range = (count) => Array.from({ length: count }, (_, i) => i + 1)
 export const isSame = (a) => (b) => a.row === b.row && a.seat === b.seat
 
-export default function SeatMap({ hall, chosen, onToggle }) {
+export default function SeatMap({ hall, chosen, onToggle, hasLegend = true }) {
   return (
     <div className="seats" style={{ '--seats': hall.seatsPerRow }}>
       <p className="seats__screen">Экран</p>
@@ -20,9 +20,9 @@ export default function SeatMap({ hall, chosen, onToggle }) {
           })}
         </div>
       ))}
-      <ul className="seats__legend">
+      {hasLegend && <ul className="seats__legend">
         <li className="is-free">Свободно</li><li className="is-chosen">Ваше место</li><li className="is-taken">Занято</li>
-      </ul>
+      </ul>}
     </div>
   )
 }
