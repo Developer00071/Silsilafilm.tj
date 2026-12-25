@@ -11,7 +11,8 @@ namespace Application.Services;
 public class AuthService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
-    IJwtTokenService jwtTokenService) : IAuthService
+    IJwtTokenService jwtTokenService,
+    IEmailQueue emailQueue) : IAuthService
 {
     public async Task<Response<AuthResultDto>> RegisterAsync(RegisterDto dto, CancellationToken cancellationToken)
     {
@@ -25,9 +26,12 @@ public class AuthService(
 
         var isAdded = await userRepository.TryAddAsync(user, cancellationToken);
 
-        return isAdded
-            ? Response<AuthResultDto>.Success(CreateResult(user))
-            : Response<AuthResultDto>.Fail(HttpStatusCode.Conflict, "Этот email уже зарегистрирован");
+        if (!isAdded)
+            return Response<AuthResultDto>.Fail(HttpStatusCode.Conflict, "Этот email уже зарегистрирован");
+
+        emailQueue.Enqueue(WelcomeEmail.Create(user.FullName, user.Email));
+
+        return Response<AuthResultDto>.Success(CreateResult(user));
     }
 
     public async Task<Response<AuthResultDto>> LoginAsync(LoginDto dto, CancellationToken cancellationToken)
