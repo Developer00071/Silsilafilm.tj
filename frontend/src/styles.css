@@ -178,6 +178,29 @@ textarea { resize: vertical; }
 .find { display: grid; justify-items: start; gap: 1rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
 .find > .grid, .find > .state { width: 100%; }
 
+/* Админка */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.75rem 2rem; }
+.stats div { padding-top: 1rem; border-top: 1px solid var(--line); }
+.stats dt { color: var(--muted); }
+.stats dd { font: 800 1.7rem/1.3 var(--display); }
+.admin-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.admin-tools input { flex: 1 1 16rem; max-width: 30rem; }
+.admin-table { overflow-x: auto; }
+.admin-table table { width: 100%; border-collapse: collapse; }
+.admin-table :is(th, td) { padding: 0.75rem 1.25rem 0.75rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.admin-table th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.admin-table__actions { white-space: nowrap; }
+.admin-table__actions > * + * { margin-left: 1.25rem; }
+.link:disabled { color: var(--muted); text-decoration: none; cursor: not-allowed; }
+.link--danger:enabled { color: var(--error); }
+.modal { width: min(36rem, 100% - 2rem); padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--ground); color: var(--cream); }
+.modal::backdrop { background: rgb(7 4 10 / 0.75); }
+.admin-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.admin-form label { display: grid; gap: 0.4rem; font-weight: 500; }
+.admin-form select { padding: 0.8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--raised); color: inherit; font: inherit; }
+.admin-form .hint { font-weight: 400; }
+.admin-form .button { justify-self: start; }
+
 /* Подписка */
 .benefits { display: grid; gap: 0.5rem; padding-left: 1.2rem; list-style: square; }
 .benefits li::marker { color: var(--saffron); }
@@ -306,7 +329,11 @@ textarea { resize: vertical; }
 .cinema--window.cinema--hall { isolation: isolate; }
 .cinema--window.cinema--hall .cinema__frame { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; transform: none !important; will-change: auto; pointer-events: none; }
 .cinema__effects { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.cinema__start { position: absolute; padding: 1rem 2.2rem; font-size: 1.2rem; }
+.cinema__start { position: absolute; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.cinema__start .button { padding: 1rem 2.2rem; font-size: 1.2rem; }
+.cinema__seats { position: absolute; z-index: 2; bottom: 7.5rem; display: grid; gap: 1rem; width: min(28rem, 100% - 2rem); max-height: calc(100% - 8.5rem); padding: 1.25rem; overflow-y: auto; border-radius: var(--radius); background: #120818; }
+.cinema__seats header, .modal header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.cinema__seats h2, .modal h2 { font-size: 1.25rem; }
 .cinema__intro { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #07040a; }
 .cinema__intro[hidden] { display: none; }
 .cinema__skip { position: absolute; z-index: 1; top: 1.25rem; right: 1.25rem; padding: 0.55rem 1rem; }
@@ -381,7 +408,9 @@ textarea { resize: vertical; }
   .chain__panel { position: static; width: auto; }
   .cinema__caption { bottom: 12rem; }
   .cinema__settings { bottom: 12rem; }
+  .cinema__seats { bottom: 1rem; max-height: calc(100% - 2rem); z-index: 3; }
   .cinema--hall .cinema__start { bottom: 13rem; }
+  .cinema__start .button { padding: 0.7rem 1.2rem; font-size: 1rem; }
   .section--split, .movie { grid-template-columns: minmax(0, 1fr); }
   .movie__poster { max-width: 14rem; }
   .filters { grid-template-columns: minmax(0, 1fr); }

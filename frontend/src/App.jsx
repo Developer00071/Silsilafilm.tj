@@ -4,6 +4,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
 import { useAuth } from './context/AuthContext.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import MoviesPage from './pages/MoviesPage.jsx'
 import MoviePage from './pages/MoviePage.jsx'
@@ -22,6 +23,12 @@ function Private() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   return user ? <Outlet /> : <Navigate to="/login" replace state={{ from: pathname }} />
+}
+
+/** Права всё равно проверяет сервер. Здесь только не показываем пустую страницу. */
+function AdminOnly() {
+  const { user } = useAuth()
+  return user.role === 'Admin' ? <Outlet /> : <NotFoundPage />
 }
 
 export default function App() {
@@ -51,6 +58,7 @@ export default function App() {
             <Route path="/ai" element={<AiPage />} />
             <Route path="/tickets" element={<TicketsPage />} />
             <Route path="/favorites" element={<FavoritesPage />} />
+            <Route element={<AdminOnly />}><Route path="/admin" element={<AdminPage />} /></Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

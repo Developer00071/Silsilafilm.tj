@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddTicketsModule(configuration);
         services.AddAiModule(configuration);
         services.AddSubscriptionsModule();
+        services.AddEmailModule(configuration);
+        services.AddAdminModule();
 
         return services;
     }

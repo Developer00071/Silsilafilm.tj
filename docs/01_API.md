@@ -32,6 +32,22 @@
 
 `data` у `/api/users/me` - только объект `user`.
 
+После регистрации на почту уходит письмо. Почта задаётся в User Secrets: `Email:Address` и `Email:Password` (пароль приложения Gmail). Без них регистрация работает, но письма не отправляются.
+
+## Админка (Абдулло)
+
+Все маршруты только для роли Admin.
+
+| Метод | Маршрут | Тело / ответ |
+|---|---|---|
+| GET | `/api/admin/stats` | пользователи, фильмы, подписки, билеты, суммы |
+| GET | `/api/admin/users?search=&pageNumber=&pageSize=` | `[{ id, fullName, email, isAdmin, hasSubscription, ticketsCount, createdAt }]` |
+| PUT | `/api/admin/users/{id}/role` | `{ isAdmin }`. Действует после нового входа. Свою роль менять нельзя |
+| GET | `/api/admin/showtimes` | `[{ id, movieTitle, hallName, startsAt, price, soldSeats, totalSeats }]` |
+| DELETE | `/api/admin/showtimes/{id}` | проданы билеты - 409 |
+| PUT | `/api/admin/movies/{id}` | `{ title, description, trailerUrl, videoUrl }` |
+| DELETE | `/api/admin/movies/{id}` | вместе с сеансами; проданы билеты - 409 |
+
 ## Подписка (Абдулло)
 
 | Метод | Маршрут | Доступ | Тело / ответ |

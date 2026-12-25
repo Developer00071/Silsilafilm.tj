@@ -10,6 +10,7 @@ import { loadSubtitles, subtitleAt } from '../lib/subtitles.js'
 import { useIntro } from '../lib/useIntro.js'
 import { createWorldSound } from '../immersion/worldSound.js'
 import { WORLDS, worldOf } from '../lib/worlds.js'
+import SeatMap from './SeatMap.jsx'
 import WorldStage from './WorldStage.jsx'
 import { describeSound } from '../immersion/hallSound.js'
 
@@ -20,13 +21,8 @@ const SAVE_EVERY_MS = 10_000
 const LEVELS = { off: ['Выключено', 0], soft: ['Мягко', 0.55], full: ['Полностью', 1] }
 // Место зрителя в 3D-зале плеера
 const HALL = { rows: 7, seatsPerRow: 10 }
-const SEATS = {
-  middle: ['Середина зала', { row: 5, seat: 5 }],
-  front: ['Первый ряд', { row: 1, seat: 5 }],
-  back: ['Последний ряд', { row: 7, seat: 5 }],
-  left: ['Слева', { row: 4, seat: 1 }],
-  right: ['Справа', { row: 4, seat: 10 }],
-}
+const EMPTY_HALL = { ...HALL, takenSeats: [] }
+const BEST_SEAT = { row: 5, seat: 5 }
 const SUBTITLES_KEY = 'silsila.subtitles'
 const LEVEL_KEY = 'silsila.immersion'
 
@@ -52,7 +48,8 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
   const [active, setActive] = useState(null)
   const sceneKey = movie.sceneKey ?? movie.videoUrl
   const [scenes, setScenes] = useState(() => getScenes(sceneKey))
-  const [place, setPlace] = useState('middle')
+  const [place, setPlace] = useState(BEST_SEAT)
+  const [isSeating, setIsSeating] = useState(false)
   const [isSettings, setIsSettings] = useState(false)
   const [isHd, setIsHd] = useState(false)
   const [cues, setCues] = useState([])
@@ -113,7 +110,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
         onSeat() {}, onTap: () => latest.current.togglePlay(),
       })
       engine.current.setSeats([], [])
-      engine.current.sitAt(SEATS[latest.current.place][1])
+      engine.current.sitAt(latest.current.place)
       engine.current.setDark(latest.current.isPlaying || intro.isRunning.current)
     }
     async function openFrame() {
@@ -137,7 +134,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
   }, [movie, view, canRead])
 
   useEffect(() => { engine.current?.setDark?.(isPlaying || intro.isIntro) }, [isPlaying, intro.isIntro])
-  useEffect(() => { engine.current?.sitAt?.(SEATS[place][1]) }, [place])
+  useEffect(() => { engine.current?.sitAt?.(place) }, [place])
 
   useEffect(() => {
     const element = video.current
@@ -219,6 +216,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
     worldSound.current = createWorldSound()
     wasPlaying.current = !video.current.paused
     setIsSettings(false)
+    setIsSeating(false)
     setIsEntering(true)
     const { current } = engine
     await current.enterScreen()
@@ -240,8 +238,13 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
     worldSound.current = null
     setWorld(null)
     engine.current?.setAsleep(false)
-    engine.current?.sitAt(SEATS[place][1])
+    engine.current?.sitAt(place)
     if (wasPlaying.current) video.current.play().catch(() => {})
+    stage.current?.focus({ preventScroll: true })
+  }
+  function takeSeat(seat) {
+    setPlace(seat)
+    setIsSeating(false)
     stage.current?.focus({ preventScroll: true })
   }
   const showTitle = () => intro.start(() => video.current.play().catch(() => {}))
@@ -301,7 +304,7 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
 
   return (
     <>
-      <div className={`cinema cinema--${view} ${canRead ? '' : 'cinema--window'} ${isPlaying && isIdle && !isSettings ? 'cinema--idle' : ''}`} ref={stage}
+      <div className={`cinema cinema--${view} ${canRead ? '' : 'cinema--window'} ${isPlaying && isIdle && !isSettings && !isSeating ? 'cinema--idle' : ''}`} ref={stage}
         role="group" aria-label={`Плеер: ${movie.title}`} tabIndex={-1} onKeyDown={onKeyDown} onPointerMove={wake}>
         {view === 'hall' && <div className="cinema__hall" ref={hall} aria-hidden="true" />}
         <canvas className="cinema__glow" ref={glow} width="32" height="18" aria-hidden="true" />
@@ -331,10 +334,19 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
         {intro.isIntro && <button className="cinema__skip button button--quiet" onClick={intro.skip}>Пропустить заставку</button>}
         {isEntering && <div className="cinema__pass" aria-hidden="true" />}
         {!isPlaying && !intro.isIntro && !isEntering && !world && (
-          <button className="cinema__start button" onClick={togglePlay}>{time > 0 ? 'Продолжить' : 'Смотреть'}</button>
+          <div className="cinema__start">
+            <button className="button" onClick={togglePlay}>{time > 0 ? 'Продолжить' : 'Смотреть'}</button>
+            {view === 'hall' && <button className="button button--quiet" onClick={() => setIsSeating(true)}>Выбрать место</button>}
+          </div>
         )}
         <p className="hidden" role="status">{active ? `Эффект погружения: ${EFFECTS[active]}` : ''}</p>
 
+        {isSeating && view === 'hall' && (
+          <div className="cinema__seats" role="dialog" aria-label="Выбор места">
+            <header><h2>Где вы сядете?</h2><button className="link" onClick={() => setIsSeating(false)}>Закрыть</button></header>
+            <SeatMap hall={EMPTY_HALL} chosen={[place]} onToggle={takeSeat} hasLegend={false} />
+          </div>
+        )}
         {isSettings && (
           <div className="cinema__settings">
           <label>Вид
@@ -388,14 +400,11 @@ export default function ImmersivePlayer({ movie, start, canMark, onFail }) {
           <span className="cinema__time">{formatClock(time)} / {formatClock(duration)}</span>
           <button onClick={() => { video.current.muted = !isMuted }}>{isMuted ? 'Включить звук' : 'Без звука'}</button>
           {view === 'hall' && (
-            <label title={canRead ? describeSound(SEATS[place][1], HALL) : undefined}>Место
-              <select value={place} onChange={(event) => setPlace(event.target.value)}>
-                {Object.entries(SEATS).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
+            <button aria-expanded={isSeating} title={canRead ? describeSound(place, HALL) : undefined}
+              onClick={() => { setIsSeating(!isSeating); setIsSettings(false) }}>Ряд {place.row}, место {place.seat}</button>
           )}
           {view === 'hall' && !isTrailer && !intro.isIntro && <button className="cinema__enter" onClick={enterWorld} title={WORLDS[worldOf(movie.genres)]}>Войти в фильм</button>}
-          <button aria-expanded={isSettings} onClick={() => setIsSettings(!isSettings)}>Настройки</button>
+          <button aria-expanded={isSettings} onClick={() => { setIsSettings(!isSettings); setIsSeating(false) }}>Настройки</button>
           <button onClick={toggleFull}>{isFull ? 'Свернуть' : 'На весь экран'}</button>
         </div>
         {world && <WorldStage {...world} onChange={changeWorld} onExit={leaveWorld} onFail={leaveWorld} />}

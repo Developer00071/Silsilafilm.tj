@@ -6,7 +6,7 @@ import { MovieGrid } from './MovieCard.jsx'
 import { Empty, Loader } from './States.jsx'
 
 /** Поиск за пределами каталога. Запускаем по кнопке: у Кинопоиска есть дневной лимит запросов. */
-export default function FindAnywhere({ title }) {
+export default function FindAnywhere({ title, onFound }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -20,6 +20,7 @@ export default function FindAnywhere({ title }) {
     setError(null)
     try {
       setMovies(await findMovies(title))
+      onFound?.()
     } catch (failure) {
       setError(failure.message)
     }

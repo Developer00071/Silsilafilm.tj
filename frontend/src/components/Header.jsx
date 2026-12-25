@@ -28,6 +28,7 @@ export default function Header() {
         {LINKS.map(([to, label]) => <NavLink key={to} to={to} onClick={close}>{label}</NavLink>)}
         {user ? (
           <>
+            {user.role === 'Admin' && <NavLink to="/admin" onClick={close}>Админка</NavLink>}
             <span className="menu__user">{user.fullName}</span>
             <button className="link" onClick={() => { close(); logout() }}>Выйти</button>
           </>
