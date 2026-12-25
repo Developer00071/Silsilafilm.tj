@@ -31,7 +31,7 @@ export default function HomePage() {
           <h1><span className="hidden">SilsilaFilm. </span>Силсила значит цепь. Один фильм ведёт к другому.</h1>
           <div className="actions">
             <Link className="button" to="/movies">Выбрать фильм</Link>
-            <a className="button button--quiet" href="#photo">Найти по фото</a>
+            <Link className="button button--quiet" to="/online">Смотреть онлайн</Link>
           </div>
         </div>
       </section>

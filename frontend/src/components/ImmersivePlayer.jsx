@@ -15,8 +15,8 @@ import WorldStage from './WorldStage.jsx'
 import { describeSound } from '../immersion/hallSound.js'
 
 // Wikimedia иногда отвечает «слишком много запросов», через пару секунд видео открывается.
-const RETRY_MS = 2500
-const RETRIES = 3
+const RETRY_MS = 2000
+const RETRIES = 10
 const SAVE_EVERY_MS = 10_000
 const LEVELS = { off: ['Выключено', 0], soft: ['Мягко', 0.55], full: ['Полностью', 1] }
 // Место зрителя в 3D-зале плеера

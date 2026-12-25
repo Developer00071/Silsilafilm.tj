@@ -9,6 +9,7 @@ import Paywall from '../components/Paywall.jsx'
 import { Empty, Loaded } from '../components/States.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getOpenFilm, hasOpenCopy, withOpenCopy } from '../lib/openFilms.js'
+import { getLibraryFilm, isLibraryId } from '../lib/library.js'
 import { useLoad } from '../lib/useLoad.js'
 import { useTitle } from '../lib/useTitle.js'
 
@@ -24,6 +25,12 @@ export default function WatchPage() {
   const [useCopy, setUseCopy] = useState(USE_MOCKS)
   const state = useLoad(async (signal) => {
     if (id === 'demo') return { movie: DEMO, start: 0 }
+    // Библиотека бесплатная, подписка для неё не нужна.
+    if (isLibraryId(id)) {
+      const film = await getLibraryFilm(id)
+      if (!film) throw new Error('Такого фильма в библиотеке нет.')
+      return { movie: film, start: 0 }
+    }
     const open = getOpenFilm(id)
     if (open) {
       const { isActive } = await getMySubscription(signal)
